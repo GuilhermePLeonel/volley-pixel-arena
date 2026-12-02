@@ -76,7 +76,6 @@
  .cup-layout {grid-template-columns:minmax(0,1fr);gap:9px}
  .cup-panel {padding:12px}
  .cup-panel p,.cup-panel h2 {margin-bottom:7px}
- .cup-panel .cup-keyboard {display:none}
  .cup-itinerary {display:grid;grid-template-columns:repeat(2,1fr);margin-block:5px;font-size:11px}
  .cup-stick {margin-block:6px}
 }
@@ -89,6 +88,12 @@
  .cup-screen canvas,.cup-party-scene img {max-height:calc(100dvh - 78px);object-fit:contain}
  .cup-panel {padding:10px}
  .cup-panel h2 {font-size:30px;margin-bottom:6px}
- .cup-panel .cup-keyboard,.cup-itinerary {display:none}
+ .cup-itinerary {display:none}
  .cup-stick {height:55px;width:55px;margin-block:5px}
+}
+@media(hover:hover) and (pointer:fine){
+ .cup-stick {display:none}
+}
+@media(hover:none) and (pointer:coarse){
+ .cup-panel .cup-keyboard {display:none}
 }
