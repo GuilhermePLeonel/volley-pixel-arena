@@ -55,6 +55,8 @@ A posição oficial avança somente quando o time que recebe conquista o saque. 
 
 Em P1, quando recebe, o ponteiro de posição 2 recua para passar. Depois da recepção, ele se oferece pela saída, o oposto pela entrada e o central pelo meio. Após a primeira devolução, os jogadores buscam suas posições preferenciais em movimento. No saque próprio, o levantador saca e os atacantes de rede já começam distribuídos na entrada, meio e saída, nas funções preferenciais.
 
+O líbero e os dois ponteiros formam a linha de recepção. Na defesa, o líbero cobre a esquerda do fundo, o ponteiro cobre o meio e o levantador ou o oposto assume a direita. As posições se ajustam à origem do ataque e à cobertura do bloqueio.
+
 As formações editáveis ficam em [src/tactics.js](src/tactics.js). As coordenadas são expressas em metros a partir da rede e do centro, pelo lado do time. O coordenador em [src/tactical-play.js](src/tactical-play.js) usa o plano de cada rotação, a trajetória, a posição real dos atletas e a disponibilidade de cada função. Ele avalia o tempo de deslocamento, a altura do contato, a qualidade do passe e o bloqueio inimigo. A IA distribui paralela, diagonal e bola curta, reserva o levantamento ao destinatário e recompõe a cobertura quando o ataque volta do bloqueio. A rotina de movimento em [src/ai.js](src/ai.js) usa desaceleração, histerese na escolha do interceptador e desvio lateral de companheiros.
 
 ### Depuração tática
@@ -72,7 +74,7 @@ O painel mostra a fase atual, a posição oficial por atleta, os alvos, a respon
 ### Limitações conhecidas
 
 - A arbitragem usa o centro dos pés para a ordem relativa, a altura do centro da bola para inferir contato acima da rede e o plano da rede para detectar bloqueios. Toque na malha por um atleta, invasão central e outras faltas de arbitragem fina ainda ficam fora da simulação. São usadas as regras publicadas de 2025–2028, com as adaptações de controle e pontuação do jogo.
-- Um líbero por equipe pode substituir centrais de fundo entre rallies. A reposição do central é automática para sacar ou voltar à rede. A escolha de jogar como central preserva o atleta do usuário. O controle atual infere toque ou manchete do líbero humano pela altura do contato na zona de frente. A IA pode optar especificamente pela manchete.
+- O líbero substitui o central de fundo entre rallies. O central volta quando sobe à rede ou quando é o sacador da equipe. Quem escolhe jogar como central controla o líbero durante a substituição do atleta. O jogo infere toque ou manchete do líbero humano pela altura do contato na zona de frente. A IA pode optar especificamente pela manchete.
 - As animações usam os sprites frontais e traseiros existentes. A cobertura, as escolhas de bola e o alcance de bloqueio são aproximações; a decisão e a trajetória podem mudar com a posição real dos jogadores e o próximo contato.
 - O treino contínuo e o painel permitem repetir as situações de jogo. A precisão dos controles e o desempenho variam entre aparelhos e navegadores móveis.
 

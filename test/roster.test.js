@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Game} from '../src/game.js';
 import {athletes,athletesForRole,coach,drawRivalRoster} from '../src/roster.js';
 import {transformSpritePixels} from '../src/sprite-variants.js';
+import {isFront,rotations} from '../src/tactics.js';
 
 test('somente Rino Finanças é jogável e adversários têm elenco sem repetição',()=>{
  const game=new Game({role:'Ponteiro',athlete:'gn',homeTeam:'phanters',rivalTeam:'humanas',quick:true},()=>{});
@@ -28,6 +29,11 @@ test('cada atleta pode ser escolhido em sua posição',()=>{
  for(const athlete of athletes){
   assert.ok(athletesForRole(athlete.role).includes(athlete));
   const game=new Game({role:athlete.role,athlete:athlete.id,difficulty:'Normal',quick:true},()=>{});
+  if(athlete.role==='Central'){
+   assert.equal(game.controlled.baseAthleteId,athlete.id,athlete.name);
+   game.rules.rotation[0]=rotations.findIndex((_,rotation)=>isFront(game.controlled,rotation));
+   game.serve();
+  }
   assert.equal(game.controlled.athleteId,athlete.id,athlete.name);
   assert.equal(game.controlled.role,athlete.role,athlete.name);
  }

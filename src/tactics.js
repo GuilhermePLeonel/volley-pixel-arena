@@ -9,31 +9,31 @@ export const isFront=(p,rotation)=>{const slot=rotationSlot(p,rotation);return s
 export const orient=(team,x,z)=>({x:team?-x:x,z:team?-z:z});
 const localZ=(team,z)=>team?-z:z;
 
-// Entries are by official zone (1 through 6), in metres from the net and centre.
-// Approach lanes and cover assignments are tactical choices, not rotation rules.
+// Reception uses official zones 1 through 6. Serve lists the server and front row.
+// Coordinates are in metres from the net and centre, from the team's perspective.
 export const rotations=[
- {name:'P1',receive:[[-5.7,3.9],[-5.15,2.6],[-1.7,.4],[-2.1,-2.8],[-6.2,-2.9],[-6.25,-.1]],
-  serve:[[-10.4,2.8],[-2,-3.2],[-1.65,0],[-1.9,3.2],[-6.6,-2.9],[-6.55,.55]],
+ {name:'P1',receive:[[-5.7,3.9],[-5.05,2.85],[-1.9,-1.8],[-1.25,-3.9],[-5.85,-3.05],[-6.85,0]],
+  serve:[[-10.4,2.8],[-2,-3.2],[-1.65,0],[-1.9,3.2]],
   attack:[-2.05,-3.2,0,3.25], backAttack:[-4.35,-.15,2.85], short:[-2.7,-3.1],
   entry:[[-3.65,3.55]], receiveLanes:{2:3.25,4:-3.25}, deep:[-7.25,-6.6,-6.15], cover:2},
- {name:'P6',receive:[[-6.3,3.1],[-1.6,2.45],[-1.9,.5],[-5.15,-2.9],[-6.6,-1.5],[-3.45,1.25]],
-  serve:[[-10.4,2.8],[-1.65,0],[-1.9,3.15],[-2,-3.25],[-6.6,-.45],[-6.85,3]],
+ {name:'P6',receive:[[-6.3,3.1],[-1.6,3.15],[-1.85,1.1],[-5.15,-2.9],[-6.95,-.55],[-3,.55]],
+  serve:[[-10.4,2.8],[-1.65,0],[-1.9,3.15],[-2,-3.25]],
   attack:[-2.2,-3.25,-.15,3.15], backAttack:[-4.45,.1,2.7], short:[-2.55,-3.15],
   entry:[[-2.4,1.6]], receiveLanes:{3:3.1,4:-3.25}, deep:[-6.8,-7.05,-6.25], cover:2},
- {name:'P5',receive:[[-6.25,3.1],[-1.7,2.5],[-4.75,-.35],[-1.9,-3.45],[-2.55,-3.65],[-6.45,.2]],
-  serve:[[-10.4,2.8],[-1.9,3.2],[-2,-3.2],[-1.65,0],[-6.85,2.9],[-6.35,-2.8]],
+ {name:'P5',receive:[[-6.15,3],[-1.6,3.75],[-5.25,-1.95],[-1.25,-3.8],[-2.45,-4.05],[-7,-.35]],
+  serve:[[-10.4,2.8],[-1.9,3.2],[-2,-3.2],[-1.65,0]],
   attack:[-2.1,-3.1,.15,3.2], backAttack:[-4.3,.2,2.8], short:[-2.85,-3.25],
-  entry:[[-1.95,-2.9],[-1.45,.25]], receiveLanes:{2:3.25,3:-3.15,4:-.65}, deep:[-7.05,-6.6,-6.45], liberoLane:-1, cover:3},
+  entry:[[-1.95,-2.9],[-1.45,.25]], receiveLanes:{2:3.25,3:-3.15,4:-.65}, deep:[-7.05,-6.6,-6.45], cover:3},
  {name:'P4',receive:[[-6.7,3.45],[-5.05,2.4],[-1.8,-.35],[-1.25,-3.2],[-6.35,-2.75],[-6.3,.1]],
-  serve:[[-10.4,2.8],[-2,-3.15],[-1.65,0],[-1.7,2.9],[-6.75,-2.75],[-6.55,.4]],
+  serve:[[-10.4,2.8],[-2,-3.15],[-1.65,0],[-1.7,2.9]],
   attack:[-2.1,-3.25,-.2,3.25], backAttack:[-4.5,.15,2.8], short:[-2.6,-3.2],
-  entry:[[-1.2,-1]], receiveLanes:{2:3.0,3:-.45}, deep:[-6.65,-7.2,-6.45], liberoLane:-1, cover:3},
+  entry:[[-1.2,-1]], receiveLanes:{2:3.0,3:-.45}, deep:[-6.65,-7.2,-6.45], cover:3},
  {name:'P3',receive:[[-6.25,3.2],[-1.65,2.4],[-1.35,.15],[-5.05,-3.1],[-6.4,-2.45],[-6.8,.5]],
-  serve:[[-10.4,2.8],[-1.65,0],[-1.7,2.9],[-2,-3.15],[-6.6,-.65],[-6.85,3]],
+  serve:[[-10.4,2.8],[-1.65,0],[-1.7,2.9],[-2,-3.15]],
   attack:[-2.2,-3.2,.3,3.2], backAttack:[-4.35,-.2,2.9], short:[-2.75,-3.05],
   entry:[[-1.3,1]], receiveLanes:{2:1.0,4:-3.25}, deep:[-6.9,-6.5,-7.05], cover:2},
  {name:'P2',receive:[[-6.35,3.1],[-1.4,2.55],[-5.1,.45],[-1.95,-2.55],[-6.8,-3.3],[-6.4,-.55]],
-  serve:[[-10.4,2.8],[-1.7,2.9],[-2,-3.2],[-1.65,0],[-6.85,3],[-6.55,-2.8]],
+  serve:[[-10.4,2.8],[-1.7,2.9],[-2,-3.2],[-1.65,0]],
   attack:[-2.15,-3.25,-.2,3.3], backAttack:[-4.4,.35,2.75], short:[-2.65,-3.2],
   entry:[], receiveLanes:{3:-2.85,4:-.65}, deep:[-7.15,-6.55,-6.7], cover:3},
 ];
@@ -42,7 +42,9 @@ function preset(p,rotation,key){
  return orient(p.team,...rotations[rotation][key][rotationSlot(p,rotation)]);
 }
 export const receptionFormation=(p,rotation)=>preset(p,rotation,'receive');
-export const servingFormation=(p,rotation)=>preset(p,rotation,'serve');
+export function servingFormation(p,rotation){
+ return rotationSlot(p,rotation)<4?preset(p,rotation,'serve'):preferredPosition(p,rotation,'defense');
+}
 export const settingZone=team=>orient(team,-1.25,1.65);
 
 export function legalReception(players,team,rotation){
@@ -70,9 +72,9 @@ export function preferredPosition(p,rotation,phase='offense',attackZ=0){
    const lane=p.role==='Ponteiro'?-3.05:p.role==='Central'?clamp(z*.25,-.9,.9):3.05;
    return orient(p.team,-1.15,lane);
   }
-  const side=p.role==='Líbero'?(profile.liberoLane??0):p.role==='Ponteiro'?-1:1;
-  const depth=profile.deep[side+1];
-  return orient(p.team,depth,clamp(side*2.7+z*.12,-3.8,3.8));
+  const side=p.role==='Ponteiro'?0:p.role==='Líbero'||p.role==='Central'?-1:1;
+  const depth=p.role==='Central'?-4.15:profile.deep[side+1];
+  return orient(p.team,depth,clamp(side*3.05+z*(side===0?.26:.13),-3.8,3.8));
  }
  if(p.role==='Levantador')return settingZone(p.team);
  if(front){

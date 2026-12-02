@@ -6,13 +6,14 @@ import * as THREE from 'three';
 import {Stands} from './stands.js';
 import {makeBallTexture,addRefereeStand} from './court-art.js';
 import coachCelebration from './assets/jefferson-reaction.webp';
-import originalAtlas from './assets/volley-original.png';
+import originalAtlas from './assets/volley-original.webp';
 import coachSprite from './assets/atletas/jefferson.webp';
-import crestUrl from './assets/atletica-financas.png';
+import crestUrl from './assets/atletica-financas.webp';
 const athleteSprites=import.meta.glob('./assets/atletas/*.{png,webp}',{eager:true,query:'?url',import:'default'});
 import {teamUniform} from './sprite-variants.js';
 import {athleteById} from './roster.js';
 const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
+const uniformKey=(athleteId,team,alternate)=>team.id+':'+athleteId+':'+alternate;
 const loader=new THREE.TextureLoader();
 const athleteUrls=new Map(Object.entries(athleteSprites).map(([path,url])=>[
  path.split('/').pop().replace(/\.(png|webp)$/,''),url,
@@ -32,25 +33,42 @@ async function loadSprite(url){
  return texture;
 }
 
-async function loadLineup(game,atlases){
+function lineupAssets(game,atlases){
  const ids=new Set([...game.players.map(player=>player.baseAthleteId),...game.liberoAthletes,game.rivalRoster.coach]);
- await Promise.all([...ids].filter(id=>!atlases[id]&&athleteUrls.has(id)).map(async id=>{
+ return [...ids].filter(id=>!atlases[id]&&athleteUrls.has(id)).map(id=>async ()=>{
   atlases[id]=await loadSprite(athleteUrls.get(id));
- }));
+ });
+}
+
+async function loadAssets(tasks,report){
+ let ready=0;
+ let reporting=true;
+ report(ready,tasks.length);
+ try{
+  await Promise.all(tasks.map(async load=>{
+   await load();
+   if(reporting)report(++ready,tasks.length);
+  }));
+ }finally{
+  reporting=false;
+ }
 }
 
 export class View{
- static async create(host,game){
-  const atlases={};
-  const [original,coachIdle,xandao,coachCheer,crest]=await Promise.all([
-   loadSprite(originalAtlas),loadSprite(coachSprite),loadSprite(xandaoSprite),
-   loadSprite(coachCelebration),loadTexture(crestUrl),loadLineup(game,atlases),
-  ]);
-  atlases.original=original;
-  return new View(host,game.players,{atlases,coachIdle,xandao,coachCheer,crest});
+ static async create(host,game,report){
+  const art={atlases:{}};
+  await loadAssets([
+   async ()=>{art.atlases.original=await loadSprite(originalAtlas)},
+   async ()=>{art.coachIdle=await loadSprite(coachSprite)},
+   async ()=>{art.xandao=await loadSprite(xandaoSprite)},
+   async ()=>{art.coachCheer=await loadSprite(coachCelebration)},
+   async ()=>{art.crest=await loadTexture(crestUrl)},
+   ...lineupAssets(game,art.atlases),
+  ],report);
+  return new View(host,game.players,art);
  }
 
- prepareMatch(game){return loadLineup(game,this.atlases)}
+ prepareMatch(game,report){return loadAssets(lineupAssets(game,this.atlases),report)}
 
  constructor(host,players,{atlases,coachIdle,xandao,coachCheer,crest}){
   this.host=host;
@@ -142,7 +160,7 @@ export class View{
  uniformTexture(athleteId,team,libero=false){
   const base=this.atlases[athleteId]||this.atlases.original;
   if(!base.image)return null;
-  const key=team.id+':'+athleteId+':'+libero;
+  const key=uniformKey(athleteId,team,libero);
   if(!this.uniforms.has(key)){
    const whiteBase=athleteById(athleteId)?.role==='Líbero';
    this.uniforms.set(key,this.texture(teamUniform(base.image,team,{libero,whiteBase})));
@@ -152,7 +170,7 @@ export class View{
  rivalCoachFrame(athleteId,team,cheering){
   const atlas=this.uniformTexture(athleteId,team);
   if(!atlas)return null;
-  const key=cheering?'cheering':'standing';
+  const key=uniformKey(athleteId,team,cheering);
   if(!this.rivalCoachFrames.has(key)){
    const canvas=document.createElement('canvas');
    const size=atlas.image.width/12;
@@ -174,11 +192,19 @@ export class View{
  showCoachReaction(side,xandao){
   if(this.coaches[side])this.coaches[side].reaction=side===1&&xandao?2.3:1.7;
  }
- resetMatchArt(){
+ resetMatchArt(game){
   for(const coach of this.coaches)coach.reaction=0;
-  for(const textures of [this.uniforms,this.rivalCoachFrames]){
-   for(const texture of textures.values())texture.dispose();
-   textures.clear();
+  const team=game.teams[1];
+  const {lineup,libero,coach}=game.rivalRoster;
+  const keepUniforms=new Set([...lineup,coach].map(id=>uniformKey(id,team,false)));
+  keepUniforms.add(uniformKey(libero,team,true));
+  const keepCoach=new Set([uniformKey(coach,team,false),uniformKey(coach,team,true)]);
+  for(const [textures,keep] of [[this.uniforms,keepUniforms],[this.rivalCoachFrames,keepCoach]]){
+   for(const [key,texture] of textures){
+    if(keep.has(key))continue;
+    texture.dispose();
+    textures.delete(key);
+   }
   }
  }
  updateCoaches(game,dt){

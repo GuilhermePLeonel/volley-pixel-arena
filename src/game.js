@@ -35,8 +35,7 @@ export class Game{
    const rotation=this.rules.rotation[team];
    const back=players.find(p=>p.team===team&&p.baseRole==='Central'&&!isFront(p,rotation));
    const serving=this.rules.server===team&&back.index===serverIndex(rotation);
-   const humanCentral=team===0&&this.options.role==='Central'&&back===this.controlled;
-   if(!serving&&!humanCentral){
+   if(!serving){
     back.role='Líbero';back.athleteId=this.liberoAthletes[team];
    }
    if(team===0&&this.options.role==='Líbero'){

@@ -25,12 +25,16 @@ for(const [rotation,{name,cover}] of rotations.entries()){
    assert.ok(legalReception(own,receiving,rotation),name);
    const passers=receptionUnit(own,rotation);
    assert.equal(passers.length,3);
-   assert.ok(passers.every(p=>p.role!=='Levantador'));
+   assert.deepEqual(passers.map(p=>p.role).sort(),['Líbero','Ponteiro','Ponteiro']);
    const player=g.controlled, expected=(server===0?servingFormation:receptionFormation)(player,rotation);
    assert.deepEqual({x:player.x,z:player.z},expected);
-   const middle=team(g,0).find(p=>p.baseRole==='Central'&&!isFront(p,rotation));
-   const out=role==='Central'&&player===middle||server===0&&middle.index===serverIndex(rotation);
-   assert.equal(team(g,0).filter(p=>p.role==='Líbero').length,out?0:1);
+   for(const side of [0,1]){
+    const lineup=team(g,side);
+    const middle=lineup.find(p=>p.baseRole==='Central'&&!isFront(p,rotation));
+    const middleServes=server===side&&middle.index===serverIndex(rotation);
+    assert.deepEqual(lineup.filter(p=>p.role==='Líbero'),middleServes?[]:[middle]);
+    assert.equal(middle.athleteId,middleServes?middle.baseAthleteId:g.liberoAthletes[side]);
+   }
    g.doServe();
    assert.equal(g.rules.last,server*6+serverIndex(rotation));
    const receiverPlan=plan(g,receiving);
@@ -137,6 +141,101 @@ for(const [rotation,{name,cover}] of rotations.entries()){
   assert.ok(['Infiltração','Levantamento','Contra-ataque'].includes(plan(g,1).phase));
  });
 }
+
+test('quem escolhe um central controla o líbero na mesma vaga durante a substituição',()=>{
+ for(const athlete of ['thiago','ryan','lucas']){
+  const g=new Game({role:'Central',athlete,difficulty:'Normal',quick:true,training:false},()=>{});
+  const slot=g.controlled;
+  assert.equal(slot.baseAthleteId,athlete);
+  for(const [rotation,{name}] of rotations.entries())for(const server of [0,1]){
+   g.debugSetup(rotation,server);
+   const serves=server===0&&slot.index===serverIndex(rotation);
+   const replaced=!isFront(slot,rotation)&&!serves;
+   assert.equal(g.controlled,slot,name);
+   assert.equal(slot.baseRole,'Central',name);
+   assert.equal(slot.baseAthleteId,athlete,name);
+   assert.equal(slot.role,replaced?'Líbero':'Central',name);
+   assert.equal(slot.athleteId,replaced?g.liberoAthletes[0]:athlete,name);
+   assert.equal(g.liberoOff,false,name);
+   assert.equal(g.awaitUserServe,serves,name);
+  }
+ }
+});
+
+test('central sacador mantém a vaga até perder o saque e o líbero entra na recepção seguinte',()=>{
+ for(const server of [0,1]){
+  const g=match();
+  const own=team(g,server);
+  const servingRotations=rotations.map((_,index)=>index)
+   .filter(rotation=>own[serverIndex(rotation)].baseRole==='Central');
+  assert.equal(servingRotations.length,2);
+  for(const rotation of servingRotations){
+   g.debugSetup(rotation,server);
+   const middle=own[serverIndex(rotation)];
+   assert.equal(officialZone(middle,rotation),1);
+   assert.equal(middle.role,'Central');
+   g.doServe();
+   assert.equal(g.flight.playerId,middle.id);
+   assert.equal(middle.role,'Central');
+   g.point(server,'Saque vencedor');
+   step(g,145);
+   assert.equal(g.rules.server,server);
+   assert.equal(middle.role,'Central');
+   assert.equal(middle.athleteId,middle.baseAthleteId);
+   g.doServe();
+   assert.equal(g.flight.playerId,middle.id);
+   g.point(1-server,'Virada de bola');
+   step(g,145);
+   assert.equal(g.rules.server,1-server);
+   assert.equal(g.rules.rotation[server],rotation);
+   assert.equal(middle.role,'Líbero');
+   assert.equal(middle.athleteId,g.liberoAthletes[server]);
+   assert.ok(legalReception(own,server,rotation));
+   assert.ok(receptionUnit(own,rotation).includes(middle));
+  }
+ }
+});
+
+test('defesa do 5x1 troca para líbero na esquerda, ponteiro no meio e apoio à direita',()=>{
+ for(const [rotation,{name}] of rotations.entries())for(const server of [0,1])for(const side of [0,1]){
+  const g=match();
+  g.debugSetup(rotation,server);
+  g.doServe();
+  const own=team(g,side), enemy=1-side;
+  const back=own.filter(p=>!isFront(p,rotation));
+  const middle=back.find(p=>p.baseRole==='Central');
+  const outside=back.find(p=>p.role==='Ponteiro');
+  const right=back.find(p=>p.role==='Levantador'||p.role==='Oposto');
+  assert.equal(middle.role,side===server&&middle.index===serverIndex(rotation)?'Central':'Líbero',name);
+  g.controlled=side===0?outside:g.controlled;
+
+  for(const attackLane of [-3.2,0,3.2]){
+   const attacker=team(g,enemy).find(p=>isFront(p,rotation));
+   const source=orient(side,2,attackLane), destination={...orient(side,-7,0),y:.35};
+   Object.assign(g.ball,{...source,y:3.45,targetTeam:side});
+   Object.assign(g.rules,{side:enemy,touches:3,last:attacker.id,lastTouchTeam:enemy});
+   g.serveFlight=false;
+   g.trackFlight('attack',attacker,destination);
+   launch(g.ball,destination,.45);
+
+   const targets=()=>{
+    const defense=plan(g,side);
+    assert.match(defense.phase,/Bloqueio|Defesa/,name);
+    return [middle,outside,right].map(p=>{
+     const {x,z}=defense.jobs.get(p.id).target;
+     return orient(side,x,z);
+    });
+   };
+   const [leftTarget,centreTarget,rightTarget]=targets();
+   assert.ok(leftTarget.z<centreTarget.z-1.7&&centreTarget.z<rightTarget.z-1.7,name);
+   assert.ok(leftTarget.x<-3.4&&centreTarget.x<-5&&rightTarget.x<-5,name);
+   Object.assign(middle,orient(side,-6.3,3.5));
+   Object.assign(outside,orient(side,-6.4,-3.5));
+   Object.assign(right,orient(side,-6.5,0));
+   assert.deepEqual(targets(),[leftTarget,centreTarget,rightTarget],name+' mantém as faixas após uma defesa');
+  }
+ }
+});
 
 test('P1 mantém ponteiro na saída e oposto na entrada na primeira bola e inverte em saque próprio',()=>{
  const g=match(),own=team(g,0),outside=own[2],opposite=own[3];

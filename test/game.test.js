@@ -19,7 +19,25 @@ test('ataque do fundo acima da rede na zona de frente é marcado ao cruzar',()=>
 
 test('ataque a 70% é veloz, a 100% é ainda mais forte e conserva previsão balística',async()=>{let {shotDuration,shotGravity,trajectory}=await import('../src/physics.js');let source={x:-2,y:3,z:0},target={x:5,y:.3,z:0};let shots=[.5,.7,1].map(power=>{let ball={...source};let t=shotDuration(ball,target,'attack',power);launch(ball,target,t,shotGravity('attack',power));return {ball,t}});assert.ok(shots[1].ball.vx>shots[0].ball.vx*1.2);assert.ok(shots[2].ball.vx>shots[1].ball.vx*1.2);for(let shot of shots){let [pred]=trajectory(shot.ball,.101,.1).slice(1);let copy={...shot.ball};for(let i=0;i<100;i++)stepBall(copy,.001);assert.ok(Math.abs(copy.y-pred.y)<.03);}});
 test('saque mantém sacador fora da quadra mesmo com comando de movimento',()=>{let g=new Game({role:'Levantador',difficulty:'Normal',quick:true,training:false},()=>{});assert.equal(g.controlled.index,0);g.keys.w=true;for(let i=0;i<60;i++)g.update(1/60);assert.ok(g.controlled.x<-9);g.doServe();assert.ok(g.ball.x<-9);assert.equal(g.serveFlight,true)});
-test('recepção recua ponteiro e aguarda passe para infiltrar levantador de fundo',async()=>{let {makePlayers,serveReceiveFormation,tacticalFormation,rotationSlot,isFront,chooseInterceptor}=await import('../src/ai.js');let players=makePlayers().slice(0,6),r=0;let setter=players[0],outside=players[2],middle=players[1];assert.equal(rotationSlot(outside,r),1);assert.ok(isFront(outside,r));assert.ok(!isFront(setter,r));let pass=serveReceiveFormation(outside,r),wait=serveReceiveFormation(setter,r),middleSpot=serveReceiveFormation(middle,r),infiltration=tacticalFormation(setter,r);assert.ok(pass.x<-5&&pass.z>0);assert.ok(wait.x<pass.x);assert.ok(Math.abs(middleSpot.z)<.7);assert.ok(infiltration.x>-3);let path=[{x:wait.x,y:1,z:wait.z,t:.2},{x:pass.x,y:1,z:pass.z,t:.5}];let selection=chooseInterceptor(players,path,0,{last:6,side:1,touches:1,rotation:[0,0]},3.7,true);assert.notEqual(selection.player.id,setter.id)});
+test('recepção recua ponteiro, protege levantador e abre espaço para o central no meio',async()=>{
+ const {makePlayers,serveReceiveFormation,tacticalFormation,rotationSlot,isFront,chooseInterceptor}=await import('../src/ai.js');
+ const players=makePlayers().slice(0,6),rotation=0;
+ const [setter,middle,outside]=players;
+ assert.equal(rotationSlot(outside,rotation),1);
+ assert.ok(isFront(outside,rotation));
+ assert.ok(!isFront(setter,rotation));
+ const pass=serveReceiveFormation(outside,rotation);
+ const wait=serveReceiveFormation(setter,rotation);
+ const middleSpot=serveReceiveFormation(middle,rotation);
+ assert.ok(pass.x<-5&&pass.z>0);
+ assert.ok(wait.x<pass.x);
+ assert.ok(middleSpot.x>-3&&middleSpot.z<-.7);
+ assert.equal(tacticalFormation(middle,rotation).z,0);
+ assert.ok(tacticalFormation(setter,rotation).x>-3);
+ const path=[{...wait,y:1,t:.2},{...pass,y:1,t:.5}];
+ const selection=chooseInterceptor(players,path,0,{last:6,side:1,touches:1,rotation:[0,0]},3.7,true);
+ assert.notEqual(selection.player.id,setter.id);
+});
 test('jogador de fundo não salta na rede, mas pode saltar atrás dos 3 metros',()=>{let g=new Game({role:'Ponteiro',difficulty:'Normal',quick:true,training:false},()=>{}),p=g.controlled;g.rules.rotation[0]=2;p.x=-2;g.special();assert.equal(p.vy,0);p.x=-4;g.special();assert.ok(p.vy>0)});
 test('ataque carregado ao máximo dispara efeito visual somente no contato',()=>{let events=[];let g=new Game({role:'Ponteiro',difficulty:'Normal',quick:true,training:false},(type,data)=>events.push({type,data}));let p=g.controlled;p.x=-2;p.z=0;p.y=.5;Object.assign(g.ball,{x:-2,y:3,z:0,live:true});g.hitLock=0;g.rules.side=0;g.rules.touches=2;g.rules.last=99;assert.equal(g.contact(p,{x:5,z:0},1),true);assert.equal(g.ball.comet,true);let effect=events.find(e=>e.type==='impact');assert.deepEqual(effect.data,{x:-2,y:3,z:0});});
 

@@ -21,18 +21,27 @@ function put(plan,p,target,responsibility,priority=0){
  plan.jobs.set(p.id,{target:orient(p.team,clamp(spot.x,-9.85,-PLAYER_NET_GAP),clamp(spot.z,-5.25,5.25)),responsibility,priority});
 }
 
+function addLaneRegions(plan,team,lanes,x0,x1){
+ lanes.forEach(({z},i)=>{
+  const z0=i===0?-4.5:(lanes[i-1].z+z)/2;
+  const z1=i===lanes.length-1?4.5:(z+lanes[i+1].z)/2;
+  plan.regions.push({team,x0,x1,z0,z1});
+ });
+}
+
 function receive(plan,own,rotation,path,team){
  const passers=receptionUnit(own,rotation);
  const landing=path.filter(q=>ownHalf(q,team)).at(-1);
  const shift=landing?clamp(local(team,landing).z*.22,-.85,.85):0;
  plan.passers=passers;
  const names=['Passe da esquerda','Passe central','Passe da direita'];
- passers.forEach((p,i)=>{
-  const initial=local(team,receptionFormation(p,rotation));
-  const z=clamp(initial.z+shift,-3.85,3.85);
-  put(plan,p,orient(team,initial.x,z),names[i]);
-  plan.regions.push({team,x0:-8.85,x1:-3.7,z0:-4.35+i*2.9,z1:-1.45+i*2.9});
+ const lanes=passers.map((p,i)=>{
+  const {x,z}=local(team,receptionFormation(p,rotation));
+  const lane=clamp(z+shift,-3.85,3.85);
+  put(plan,p,orient(team,x,lane),names[i]);
+  return {z:lane};
  });
+ addLaneRegions(plan,team,lanes,-8.85,-3.7);
  for(const p of own.filter(p=>!passers.includes(p))){
   put(plan,p,receptionFormation(p,rotation),p.role==='Levantador'?'Aguardar o passe':'Apoio curto');
  }
@@ -94,31 +103,24 @@ function block(plan,own,rotation,context,speed){
 function defend(plan,game,own,rotation,path,speed){
  const team=own[0].team;
  const context=attackContext(game,team,path);
- const origin=context?.lane??local(team,game.flight?.origin??game.ball).z;
+ const opponentFlight=game.flight?.team===1-team?game.flight:null;
+ const origin=context?.lane??orient(team,0,opponentFlight?.origin?.z??0).z;
+ const attackZ=orient(team,0,origin).z;
  const blockers=block(plan,own,rotation,context,speed);
- const profile=rotations[rotation], dx=profile.deep, side=origin>=0?1:-1;
+ const profile=rotations[rotation], side=origin>=0?1:-1;
  const remaining=own.filter(p=>!blockers.includes(p));
- const back=remaining.filter(p=>!isFront(p,rotation)).sort((a,b)=>
-  local(team,preferredPosition(a,rotation,'defense')).z-local(team,preferredPosition(b,rotation,'defense')).z ||
-  local(team,a).z-local(team,b).z);
- const zones=[{z:-3.05+origin*.13,role:side<0?'Paralela':'Diagonal'},
-  {z:origin*.26,role:'Fundo e desvios'},{z:3.05+origin*.13,role:side>0?'Paralela':'Diagonal'}];
- const human=back.find(p=>isHuman(game,p));
- if(human&&dist(human,orient(team,dx[1],zones[back.indexOf(human)].z))>2.4){
-  const q=local(team,human);
-  if(q.x<-3&&Math.abs(q.z)<5){
-   const nearest=zones.reduce((best,z,i)=>Math.abs(q.z-z.z)<Math.abs(q.z-zones[best].z)?i:best,0);
-   back.splice(back.indexOf(human),1);
-   back.splice(nearest,0,human);
-  }
- }
- back.forEach((p,i)=>{
-  const zone=zones[i], left=i===0?-4.4:(zones[i-1].z+zone.z)/2,right=i===2?4.4:(zones[i+1].z+zone.z)/2;
-  const depth=p.role==='Central'?-4.15:dx[i]+(zone.role==='Diagonal'?-.28:0);
-  put(plan,p,orient(team,depth,zone.z),p.role==='Central'?'Cobertura intermediária':zone.role);
-  plan.regions.push({team,x0:-9,x1:-3,z0:left,z1:right});
+ const back=remaining.filter(p=>!isFront(p,rotation)).map(p=>({
+  p,...local(team,preferredPosition(p,rotation,'defense',attackZ)),
+ })).sort((a,b)=>a.z-b.z);
+ const responsibilities=[side<0?'Paralela':'Diagonal','Fundo e desvios',side>0?'Paralela':'Diagonal'];
+ back.forEach(({p,x,z},i)=>{
+  const role=responsibilities[i];
+  const middle=p.role==='Central';
+  const depth=x-(!middle&&role==='Diagonal'?.28:0);
+  put(plan,p,orient(team,depth,z),middle?'Cobertura intermediária':role);
  });
- const front=remaining.filter(p=>!back.includes(p)).sort((a,b)=>
+ addLaneRegions(plan,team,back,-9,-3);
+ const front=remaining.filter(p=>isFront(p,rotation)).sort((a,b)=>
   local(team,preferredPosition(a,rotation,'defense')).z-local(team,preferredPosition(b,rotation,'defense')).z);
  front.forEach((p,i)=>{
   const depth=blockers.length?profile.short[Math.min(i,1)]:-1.45;

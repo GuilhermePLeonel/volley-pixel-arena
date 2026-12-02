@@ -76,7 +76,12 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <div class="loading-panel">
   <img src="${rinoIcon}" alt="" width="96" height="96">
   <h2 id="loadTitle" tabindex="-1">Preparando a quadra</h2>
-  <progress id="loadProgress" aria-label="Carregando a partida"></progress>
+  <div id="loadStatus" class="load-status">
+   <div class="load-progress-label">
+    <span id="loadDetail">Carregando o jogo</span><span id="loadPercent" aria-hidden="true">0%</span>
+   </div>
+   <progress id="loadProgress" max="100" value="0" aria-label="Preparação da partida" aria-describedby="loadDetail"></progress>
+  </div>
   <div id="loadActions" class="hidden">
    <button id="loadRetry" class="primary" type="button">TENTAR DE NOVO</button>
    <button id="loadBack" class="textbtn" type="button">VOLTAR AO MENU</button>
@@ -210,14 +215,27 @@ function showMatchTeams([home,rival]){
 
 const touchLayout=window.matchMedia('(pointer: coarse), (max-width: 700px), (max-height: 500px) and (max-width: 900px)');
 
+function setLoadProgress(value,detail){
+ $('loadProgress').value=value;
+ $('loadPercent').textContent=value+'%';
+ $('loadDetail').textContent=detail;
+}
+
+function reportMatchAssets(ready,total){
+ const value=total?Math.round(20+65*ready/total):85;
+ const detail=total?`Arquivos prontos: ${ready} de ${total}`:'Recursos da partida prontos';
+ setLoadProgress(value,detail);
+}
+
 async function start(nextMode){
  if(loading)return;
  if(nextMode==='career'&&progress.stage===career.length){showPodium();return;}
  loading=true;
  const loader=$('matchLoader');
  $('loadTitle').textContent='Preparando a quadra';
- $('loadProgress').classList.remove('hidden');
+ $('loadStatus').classList.remove('hidden');
  $('loadActions').classList.add('hidden');
+ setLoadProgress(0,'Carregando o jogo');
  if(!loader.open)loader.showModal();
  $('loadTitle').focus();
  closeVictory();
@@ -232,6 +250,7 @@ async function start(nextMode){
    new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))),
    import('./game.js'),import('./view.js'),import('./tactical-debug.js'),
   ]);
+  setLoadProgress(15,'Preparando os times');
   const training=nextMode==='training';
   const stage=nextMode==='career'?career[progress.stage]:null;
   const nextGame=new Game({role:$('role').value,athlete:$('athlete').value,difficulty:stage?.difficulty??$('difficulty').value,
@@ -239,15 +258,17 @@ async function start(nextMode){
   nextGame.xandao=progress.xandao&&isQuickMatch(nextMode,nextGame.rules.quick);
   if(training){nextGame.rules.server=1;nextGame.serve();}
 
-  if(view)await view.prepareMatch(nextGame);
+  if(view)await view.prepareMatch(nextGame,reportMatchAssets);
   else{
-   view=await View.create($('stage'),nextGame);
+   view=await View.create($('stage'),nextGame,reportMatchAssets);
    bindCourtInput(view.renderer.domElement);
    tactics=installTacticalPanel({getGame:()=>game,isActive:()=>active,resetInput:()=>{
     touch.reset();game.keys={};game.paused=false;$('pause').classList.add('hidden');
    }});
   }
-  view.resetMatchArt();
+  setLoadProgress(90,'Montando a quadra');
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  view.resetMatchArt(nextGame);
   view.render(nextGame,nextGame.xandao?0:null);
   const face=ultraFaces.get(nextGame.controlled.athleteId);
   if(face?.url)new Image().src=face.url;
@@ -265,6 +286,7 @@ async function start(nextMode){
   $('pause').classList.add('hidden');
   $('result').classList.add('hidden');
   updateHUD();
+  setLoadProgress(100,'Quadra pronta');
   loader.close();
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   sound('whistle');
@@ -274,7 +296,7 @@ async function start(nextMode){
  }catch(error){
   console.error('Erro ao preparar a partida',error);
   $('loadTitle').textContent='Não foi possível carregar a partida';
-  $('loadProgress').classList.add('hidden');
+  $('loadStatus').classList.add('hidden');
   $('loadActions').classList.remove('hidden');
   $('loadRetry').onclick=()=>start(nextMode);
   $('loadRetry').focus();
