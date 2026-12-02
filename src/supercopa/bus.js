@@ -3,12 +3,12 @@ import {fill,polygon} from './scene.js';
 
 export const roadSize={width:480,height:330};
 const endDistance=1460;
-const busY=272;
+const roadWidth=70;
+const busHalfLength=28;
+const headlightReach=busHalfLength*5;
 const cars=[132,238,354,472,582,691,794,884,1000,1113,1210,1320]
  .map((distance,i)=>({id:i,distance,lane:[-.63,.63,0,.63,-.63,0,.63,-.63,0,.63,0,.63][i]}));
-const center=(distance,ahead)=>240+Math.sin((distance+ahead)/88)*47+Math.sin((distance+ahead)/45)*17;
-const halfWidth=ahead=>clamp(70-ahead*.08,43,82);
-const screenY=ahead=>busY-ahead;
+const center=distance=>Math.sin(distance/88)*47+Math.sin(distance/45)*17;
 
 export function newDrive(){
  return {distance:0,steer:0,hits:0,recentHit:0,bump:0,time:0,touched:new Set(),result:null};
@@ -36,76 +36,169 @@ export function drive(state,input,dt){
 
 export const driveProgress=state=>Math.min(100,Math.floor(100*state.distance/endDistance));
 
-function drawRoad(ctx,distance,lit){
- fill(ctx,lit?'#202923':'#101913',0,0,roadSize.width,roadSize.height);
- for(let y=12;y<roadSize.height;y+=5){
-  const ahead=busY-y;
-  const x=center(distance,ahead),w=halfWidth(ahead);
-  fill(ctx,lit?'#6e674e':'#303427',x-w-4,y,w*2+8,6);
-  fill(ctx,lit?'#635e59':'#1b2125',x-w,y,w*2,6);
-  fill(ctx,lit?'#9d9782':'#40433c',x-w+2,y,2,6);
-  fill(ctx,lit?'#9d9782':'#40433c',x+w-4,y,2,6);
-  if(Math.floor((distance+ahead)/19)%2===0)fill(ctx,lit?'#baaa7f':'#424239',x-1,y,3,6);
- }
- for(let mark=Math.floor((distance-65)/26)*26;mark<distance+265;mark+=26){
-  const ahead=mark-distance,y=screenY(ahead),x=center(distance,ahead),w=halfWidth(ahead);
-  for(const side of [-1,1]){
-   const px=x+side*(w+20+(Math.abs(mark)*19%23));
-   const h=12+(Math.abs(mark)*7%24);
-   fill(ctx,lit?'#3e3f31':'#1e2a24',px-1,y-5,3,12);
-   polygon(ctx,lit?'#32483a':'#182820',[[px,y-h],[px-12,y+2],[px+12,y+2]]);
-   polygon(ctx,lit?'#415444':'#21332a',[[px,y-h+1],[px,y+1],[px+10,y+1]]);
+function camera(distance,steer,kick){
+ const base=center(distance);
+ const cameraX=base+steer*roadWidth*.73;
+ const slope=(center(distance+23)-center(distance-23))/46;
+ return {
+  turn:slope*.46,
+  roadX:z=>center(distance+z)-cameraX,
+  project(x,z,y=0){
+   const forward=z+154;
+   const down=110-y-z*.13;
+   const scale=337/(forward*.92+down*.39);
+   return [240+x*scale,177+kick+(down*.92-forward*.39)*scale];
+  },
+ };
+}
+
+function segment(ctx,color,project,roadX,lo,hi,from,to){
+ polygon(ctx,color,[
+  project(roadX(from)+lo,from),project(roadX(from)+hi,from),
+  project(roadX(to)+hi,to),project(roadX(to)+lo,to),
+ ]);
+}
+
+function drawRoad(ctx,view,distance){
+ const {project,roadX}=view;
+ for(let z=158;z>busHalfLength-8;z-=6){
+  const near=z-6;
+  segment(ctx,'#60533c',project,roadX,-78,78,near,z);
+  segment(ctx,'#4b4845',project,roadX,-roadWidth,roadWidth,near,z);
+  for(const edge of [-roadWidth+4,roadWidth-5]){
+   segment(ctx,'#918779',project,roadX,edge,edge+1.25,near,z);
+  }
+  if(Math.floor((distance+near)/19)%2===0){
+   segment(ctx,'#d0ab66',project,roadX,-1.1,1.1,near,z);
   }
  }
 }
 
-function lamps(ctx,distance){
- for(let mark=Math.floor(distance/92)*92;mark<distance+260;mark+=92){
-  const ahead=mark-distance,y=screenY(ahead);
-  const side=Math.floor(mark/92)%2===0?-1:1;
-  const x=center(distance,ahead)+side*(halfWidth(ahead)+9);
-  fill(ctx,'#393d35',x,y-19,2,20);
-  fill(ctx,'#5a5137',x-4,y-19,9,4);
-  fill(ctx,'#9d8352',x-1,y-18,3,2);
+function drawTree(ctx,project,x,z,height,side){
+ const p=(dx,y)=>project(x+dx,z,y);
+ polygon(ctx,'#514135',[p(-3,0),p(3,0),p(1,18),p(-2,18)]);
+ polygon(ctx,'#2d4939',[p(-14,9),p(-20,20),p(-14,height-8),p(-7,height),
+  p(8,height+3),p(16,height-7),p(19,height-20),p(12,8)]);
+ polygon(ctx,'#466449',[p(-13*side,15),p(-15*side,height-13),p(-4*side,height),
+  p(5*side,height+1),p(10*side,height-9),p(4*side,height-20),p(-2*side,16)]);
+}
+
+function drawForest(ctx,{project,roadX},distance){
+ const first=Math.floor((distance+175)/21)*21;
+ for(let mark=first;mark>=distance+12;mark-=21){
+  const z=mark-distance,variation=Math.abs(mark*17)%19;
+  for(const side of [-1,1]){
+   const x=roadX(z)+side*(roadWidth+15+variation);
+   drawTree(ctx,project,x,z,30+variation,side);
+  }
  }
 }
 
-function drawCar(ctx,distance,car){
- const ahead=car.distance-distance;
- const x=center(distance,ahead)+halfWidth(ahead)*car.lane,y=screenY(ahead);
- if(y<-20||y>345)return;
- const linked=ahead<110;
- fill(ctx,linked?'#675160':'#211e28',x-10,y-21,20,36);
- fill(ctx,linked?'#48424f':'#262331',x-8,y-15,16,14);
- fill(ctx,'#c2553b',x-9,y+10,4,3);
- fill(ctx,'#c2553b',x+5,y+10,4,3);
+function headlight({project,turn},busX,side,inner=false){
+ const points=[];
+ const reach=headlightReach*(inner?.88:1);
+ for(let i=0;i<=24;i++){
+  const angle=i/24*Math.PI*2;
+  const depth=(1+Math.cos(angle))/2;
+  const z=busHalfLength+reach*depth;
+  const x=busX+z*turn+side*(12+depth*21);
+  const spread=(inner?34:51)*Math.sin(angle)*depth**.72;
+  points.push(project(x+spread,z));
+ }
+ return points;
+}
+
+function appendOutline(ctx,points){
+ ctx.moveTo(...points[0]);
+ for(const p of points.slice(1))ctx.lineTo(...p);
+ ctx.closePath();
+}
+
+function posts(distance){
+ const items=[];
+ for(let mark=Math.ceil(distance/95)*95;mark<distance+510;mark+=95){
+  items.push({z:mark-distance,side:Math.floor(mark/95)%2===0?-1:1});
+ }
+ return items;
+}
+
+function lampFrame(ctx,{project,roadX},{z,side}){
+ const x=roadX(z)+side*(roadWidth+11);
+ polygon(ctx,'#827662',[project(x-1.1,z),project(x+1.1,z),project(x+1.1,z,42),project(x-1.1,z,42)]);
+ polygon(ctx,'#999074',[project(x,z,41),project(x-side*7,z,41),project(x-side*7,z,44),project(x,z,44)]);
+}
+
+function lightPoint(ctx,[x,y],radius,halo,core){
+ fill(ctx,halo,x-radius-1,y-radius-1,radius*2+2,radius*2+2);
+ fill(ctx,core,x-radius*.6,y-radius*.6,Math.max(1,radius*1.2),Math.max(1,radius*1.2));
+}
+
+function lampLight(ctx,{project,roadX},{z,side}){
+ const x=roadX(z)+side*(roadWidth+4);
+ lightPoint(ctx,project(x,z,42),z<170?2:1,'#30251b',z<200?'#ae8147':'#6f5637');
+}
+
+function drawCar(ctx,{project,roadX},car,z){
+ const p=(x,depth,y)=>project(roadX(z)+roadWidth*car.lane+x,z+depth,y);
+ polygon(ctx,'#575769',[p(-12,-15,1),p(12,-15,1),p(12,12,5),p(-12,12,5)]);
+ polygon(ctx,'#747181',[p(-12,-15,1),p(12,-15,1),p(11,-14,8),p(-11,-14,8)]);
+ polygon(ctx,'#746d77',[p(-8,-7,8),p(8,-7,8),p(7,7,15),p(-7,7,15)]);
+ polygon(ctx,'#323f4b',[p(-8,-7,8),p(8,-7,8),p(7,-1,14),p(-7,-1,14)]);
+}
+
+function carLights(ctx,{project,roadX},car,z){
+ for(const side of [-1,1]){
+  const x=roadX(z)+car.lane*roadWidth+side*8.3;
+  lightPoint(ctx,project(x,z-15,4),z<170?2:1,'#34312a',z<170?'#eed9ae':'#958a6e');
+ }
+}
+
+function drawBus(ctx,view,busX,recentHit){
+ const {project,turn}=view;
+ const p=(x,z,y)=>project(busX+x+z*turn,z,y);
+ const rear=(x,y)=>p(x,-busHalfLength,y);
+ const front=(x,y)=>p(x,busHalfLength,y);
+ const flash=recentHit>0&&Math.floor(recentHit*10)%2;
+ polygon(ctx,'#0d1419',[rear(-21,2),rear(21,2),front(20,2),front(-20,2)]);
+ const side=turn>=0?1:-1;
+ polygon(ctx,'#352b2c',[rear(side*19,5),front(side*19,5),front(side*19,35),rear(side*19,35)]);
+ polygon(ctx,'#683b2d',[rear(side*19,19),front(side*19,19),front(side*19,23),rear(side*19,23)]);
+ polygon(ctx,flash?'#b86537':'#825032',[rear(-19,35),rear(19,35),front(19,35),front(-19,35)]);
+ polygon(ctx,'#bc8254',[rear(-16,35.7),rear(16,35.7),front(16,35.7),front(-16,35.7)]);
+ polygon(ctx,'#6a5244',[p(-9,-7,36),p(9,-7,36),p(9,6,36),p(-9,6,36)]);
+ polygon(ctx,'#987256',[p(-7,-5,36.2),p(7,-5,36.2),p(7,4,36.2),p(-7,4,36.2)]);
+ polygon(ctx,flash?'#9a5735':'#5f3128',[rear(-19,5),rear(19,5),rear(19,35),rear(-19,35)]);
+ polygon(ctx,'#1b232a',[rear(-15,18),rear(15,18),rear(15,30),rear(-15,30)]);
+ polygon(ctx,'#384048',[rear(-14,27),rear(13,27),rear(13,29),rear(-14,29)]);
+ polygon(ctx,'#ad6a3c',[rear(-18,12),rear(18,12),rear(18,16),rear(-18,16)]);
+ polygon(ctx,'#322e32',[rear(-19,4),rear(19,4),rear(19,7),rear(-19,7)]);
+ for(const x of [-15,15])lightPoint(ctx,rear(x,10),2,'#66382e','#f07449');
+ const [plateX,plateY]=rear(0,8);
+ fill(ctx,'#b59c74',plateX-4,plateY,8,2);
 }
 
 export function drawDrive(ctx,state){
  const {distance,steer,bump,recentHit}=state;
- const x=center(distance,0)+halfWidth(0)*steer;
- const kick=state.result?0:bump*3;
- fill(ctx,'#101913',0,0,roadSize.width,roadSize.height);
- ctx.save();
- ctx.translate(0,Math.round(kick));
- drawRoad(ctx,distance,false);
+ const view=camera(distance,steer,state.result?0:bump*3);
+ const busX=steer*roadWidth*.27;
+ const litPosts=posts(distance);
+ const traffic=cars.map(car=>({car,z:car.distance-distance})).filter(({z})=>z>-20&&z<490);
+ const beams=[headlight(view,busX,-1),headlight(view,busX,1)];
+ fill(ctx,'#080a0d',0,0,roadSize.width,roadSize.height);
  ctx.save();
  ctx.beginPath();
- ctx.moveTo(x-14,busY-27);ctx.lineTo(x-55,busY-126);
- ctx.lineTo(x+55,busY-126);ctx.lineTo(x+14,busY-27);ctx.closePath();ctx.clip();
- drawRoad(ctx,distance,true);
- fill(ctx,'#fff2b328',x-57,busY-92,114,66);
+ for(const beam of beams)appendOutline(ctx,beam);
+ ctx.clip();
+ fill(ctx,'#2b352b',0,0,roadSize.width,roadSize.height);
+ drawRoad(ctx,view,distance);
+ for(const side of [-1,1]){
+  polygon(ctx,'#e7bf7720',headlight(view,busX,side,true));
+ }
+ drawForest(ctx,view,distance);
+ litPosts.forEach(item=>lampFrame(ctx,view,item));
+ for(const {car,z} of [...traffic].reverse())drawCar(ctx,view,car,z);
  ctx.restore();
- lamps(ctx,distance);
- cars.forEach(car=>drawCar(ctx,distance,car));
- fill(ctx,'#0b1315',x-19,busY-28,38,62);
- fill(ctx,recentHit>0&&Math.floor(recentHit*10)%2?'#ef8551':'#b54723',x-16,busY-29,32,60);
- fill(ctx,'#e37b36',x-13,busY-24,26,48);
- fill(ctx,'#272b32',x-12,busY-22,24,9);
- fill(ctx,'#687072',x-10,busY-20,20,5);
- fill(ctx,'#542b23',x-9,busY-8,18,20);
- for(let i=0;i<3;i++)fill(ctx,'#b46945',x-6,busY-6+i*6,12,3);
- fill(ctx,'#ffe4a0',x-13,busY-29,6,3);fill(ctx,'#ffe4a0',x+7,busY-29,6,3);
- fill(ctx,'#f39552',x-13,busY+26,5,3);fill(ctx,'#f39552',x+8,busY+26,5,3);
- ctx.restore();
+ for(const item of litPosts)lampLight(ctx,view,item);
+ for(const {car,z} of traffic)carLights(ctx,view,car,z);
+ drawBus(ctx,view,busX,recentHit);
 }
