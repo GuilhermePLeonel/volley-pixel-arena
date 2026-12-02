@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/game.js';
+import {jumpSpritePose} from '../src/jump-animation.js';
 
 const makeGame=(role='Ponteiro',notify=()=>{})=>
  new Game({role,difficulty:'Normal',quick:true,training:false},notify);
@@ -85,8 +86,8 @@ test('o mesmo toque dá largada no chão, cortada média no ar e impacto máximo
    g.special();
    for(let i=0;i<9;i++)g.update(frame);
    if(phase==='peak'||phase==='descending'){
-    while(p.apexPending)g.update(frame);
-    if(phase==='descending')while(p.apexHold>0)g.update(frame);
+    while(p.vy>0)g.update(frame);
+    if(phase==='descending')while(g.inPowerWindow())g.update(frame);
    }
   }
   Object.assign(g.ball,{x:p.x,y:2.9,z:p.z,live:true});
@@ -104,27 +105,56 @@ test('o mesmo toque dá largada no chão, cortada média no ar e impacto máximo
  assert.ok(resultingSpeed.peak>resultingSpeed.ascending);
 });
 
-test('a janela no topo dura cerca de 280 ms e congela o atleta até a descida',()=>{
+test('janela de potência inclui subida e descida sem interromper o salto',()=>{
  const g=makeGame(),p=g.controlled;
  Object.assign(p,{x:-2,z:0});
  Object.assign(g.ball,{live:true,x:5,y:5,gravity:0,targetTeam:1});
  g.hitLock=5;
  g.special();
- while(p.apexPending)g.update(frame);
- const peak={x:p.x,y:p.y,z:p.z};
- const remaining=p.apexHold;
- assert.ok(remaining>=.28-frame&&remaining<=.28);
- g.touchMove={x:1,y:0};
- for(let i=0;i<15;i++){
+ g.touchMove={x:0,y:.35};
+ const powered=[];
+ let highest=0,previousHeight=0,maxStill=0,still=0;
+ for(let i=0;i<90;i++){
   g.update(frame);
-  assert.deepEqual({x:p.x,y:p.y,z:p.z},peak);
-  assert.equal(g.touchStyle().power,1);
+  if(p.y>0&&p.y===previousHeight)maxStill=Math.max(maxStill,++still);
+  else still=0;
+  previousHeight=p.y;
+  highest=Math.max(highest,p.y);
+  if(g.inPowerWindow()){
+   powered.push({time:g.clock,velocity:p.vy,x:p.x});
+   assert.equal(g.touchStyle().power,1);
+  }
  }
- while(p.apexHold>0)g.update(frame);
- g.update(frame);
- assert.ok(p.y<peak.y);
- assert.ok(p.z>peak.z);
- assert.equal(g.touchStyle().power,.65);
+ assert.ok(powered.some(sample=>sample.velocity>0));
+ assert.ok(powered.some(sample=>sample.velocity<0));
+ assert.ok(Math.abs(powered.at(-1).time-powered[0].time-.46)<frame*2);
+ assert.notEqual(powered[0].x,powered.at(-1).x);
+ assert.ok(highest>2.3&&highest<2.33);
+ assert.equal(maxStill,0);
+ assert.equal(p.y,0);
+ assert.equal(g.inPowerWindow(),false);
+});
+
+test('salto sem tocar na bola percorre várias poses no ápice e termina com a aterrissagem',()=>{
+ const g=makeGame(),p=g.controlled;
+ g.special();
+ assert.equal(p.jumpProgress,0);
+ assert.equal(p.actionTime,0);
+ const peak=new Set(),landing=new Set();
+ const total=new Set();
+ for(let i=0;i<90&&p.jumpProgress!=null;i++){
+  const {row,column}=jumpSpritePose(p.jumpProgress);
+  const cell=row+':'+column;
+  total.add(cell);
+  if(g.inPowerWindow())peak.add(cell);
+  if(p.jumpProgress>=1)landing.add(cell);
+  g.update(frame);
+ }
+ assert.ok(total.size>=12);
+ assert.ok(peak.size>=5);
+ assert.ok(landing.size>=3);
+ assert.equal(p.jumpProgress,null);
+ assert.equal(p.y,0);
 });
 
 test('sacar no ápice acelera a bola, mantém altura de rede e ativa o rastro',()=>{
@@ -135,8 +165,8 @@ test('sacar no ápice acelera a bola, mantém altura de rede e ativa o rastro',(
   });
   g.aim={x:7,z:1};
   g.special();
-  for(let i=0;i<20;i++)g.update(frame);
-  if(atPeak)while(g.controlled.apexPending)g.update(frame);
+  for(let i=0;i<12;i++)g.update(frame);
+  if(atPeak)while(g.controlled.vy>0)g.update(frame);
   g.touchAiming=true;
   const preview=g.previewShot();
   assert.ok(g.userTouch());

@@ -23,9 +23,15 @@ O diretório `dist/` contém os arquivos estáticos. A configuração de GitHub 
 
 ## Como jogar
 
-Escolha posição e dificuldade e inicie uma partida ou treino. Use WASD para mover em relação à câmera, Shift para correr e Espaço para pular ou mergulhar como líbero. Mire com o mouse e clique com o botão esquerdo para tocar. Esc abre as opções da partida.
+Escolha posição e dificuldade e inicie uma partida ou treino. Use WASD para mover em velocidade máxima em relação à câmera e Espaço para pular ou mergulhar como líbero. Mire com o mouse e clique com o botão esquerdo para tocar. Esc abre as opções da partida.
 
-A potência depende do momento do contato. No chão, uma bola enviada ao outro lado sai como largada. Durante a subida ou a descida do salto, sai uma cortada média. No topo, o atleta fica suspenso por 160 ms. Acerte nesse intervalo para a cortada máxima, com explosão e rastro de cometa. No saque, toque no chão para sacar parado ou pule antes para o saque viagem.
+A potência depende do momento do contato. No chão, uma bola enviada ao outro lado sai como largada. Durante a subida ou a descida do salto, sai uma cortada média. O contorno dourado marca a janela de força máxima. Ela começa 230 ms antes do ponto mais alto e termina 230 ms depois, enquanto o salto segue em movimento. Um salto com corrida de aproximação pode gerar uma cortada especial, com uma pausa cinematográfica, um retrato de ataque exclusivo do atleta e um rastro de fogo azul. O brilho dourado também indica o ápice do saque viagem.
+
+Uma cortada forte de trás da linha de três metros precisa passar acima da rede em linha reta. O jogo aprofunda a mira conforme a distância e a altura de contato. Se não houver ângulo para aterrissar dentro da quadra, a batida sai com força média.
+
+O cometa azul sai a 29 m/s, 45% mais rápido que uma cortada normal de potência máxima. Adversários também podem acertá-lo na janela alta do salto e o rally segue sem pausa.
+
+Ao vencer a última partida da carreira, o pódio abre com uma animação silenciosa da torcida em pixel art que exibe a letra do canto. A opção PÓDIO no menu reabre a comemoração.
 
 Nas duas primeiras bolas, um contato em queda dentro do alcance também pode gerar uma recepção ou um levantamento automático na direção da mira. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica o atacante escolhido.
 

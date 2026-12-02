@@ -1,6 +1,8 @@
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const MAX_SPIKE_SPEED=20;
+export const PLAYER_NET_GAP=1.02;
+export const clampPlayerX=(x,team)=>team?clamp(x,PLAYER_NET_GAP,10.4):clamp(x,-10.4,-PLAYER_NET_GAP);
 const gravityOf=ball=>ball.gravity??9.8;
 export function trajectory(ball, seconds=2.6, step=.05){const out=[];let g=gravityOf(ball);for(let t=0;t<seconds;t+=step){let y=ball.y+ball.vy*t-.5*g*t*t;if(y<0)break;out.push({x:ball.x+ball.vx*t,y,z:ball.z+ball.vz*t,t});}return out;}
 export function launch(ball,target,duration,gravity=9.8){duration=clamp(duration,.02,2.6);ball.gravity=gravity;ball.vx=(target.x-ball.x)/duration;ball.vz=(target.z-ball.z)/duration;ball.vy=(target.y-ball.y+.5*gravity*duration*duration)/duration;}

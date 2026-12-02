@@ -10,11 +10,24 @@ import {View} from './view.js';
 import {clamp} from './physics.js';
 import {courtAim,installTouchControls} from './touch-controls.js';
 import {playExplosion} from './audio.js';
+import {playVictory,victoryMarkup} from './celebration.js';
 import {athletesForRole,athleteById} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
 import teamReference from './assets/equipe-referencia.png';
 import rinoIcon from './assets/volley-rino.png';
 const athletePortraits=import.meta.glob('./assets/retratos/*.png',{eager:true,query:'?url',import:'default'});
+import ultraAtlasOne from './assets/ultra/roster-1.webp';
+import ultraAtlasTwo from './assets/ultra/roster-2.webp';
+const ultraAtlases=[ultraAtlasOne,ultraAtlasTwo];
+const ultraRoster=[
+ ['thiago','gaga','joao','ryan','leonel','gn'],
+ ['bahia','felipe-potter','pele','ronan','lucas','lionel'],
+];
+const ultraFaces=new Map(ultraRoster.flatMap((group,index)=>group.map((id,cell)=>[id,{
+ url:ultraAtlases[index],
+ x:cell%3*50,
+ y:cell<3?0:100,
+}])));
 const app=document.querySelector('#app');
 app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="topbar"><div class="brand"><img class="brand-mark" src="${rinoIcon}" alt=""><div><b>VOLLEY <em>RINO</em></b><small>ARENA · 2.5D</small></div></div><div class="top-right"><span class="live-dot"></span><span class="venue">QUADRA CENTRAL</span><span class="divider"></span> <button id="helpBtn">CONTROLES</button></div></header><main id="menu" class="menu"><div class="menu-intro"><div class="eyebrow"><span></span> O JOGO É SEU</div><h1>ENTRE<br><span class="title-line">EM <i>QUADRA.</i></span></h1><p>Monte sua jogada, encontre o espaço e faça a bola cair. Uma experiência de vôlei em 2.5D para jogar no navegador.</p></div><div class="menu-setup"><div class="team-selectors">
  <div class="fixed-team"><small>SEU TIME</small><strong>${homeTeam.name}</strong></div>
@@ -39,7 +52,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  </div>
  <div class="player-info"><span class="mini-label">VOCÊ EM QUADRA</span><strong id="playerRole">PONTEIRO</strong><span id="hint">Aproxime-se da bola para jogar</span></div>
 
- <div class="bottom-right"><span><kbd>W A S D</kbd> MOVER</span><span><kbd>SHIFT</kbd> CORRER</span><span><kbd>ESPAÇO</kbd> SALTAR</span><span><kbd>ESC</kbd> PAUSAR</span></div>
+ <div class="bottom-right"><span><kbd>W A S D</kbd> MOVER</span><span><kbd>ESPAÇO</kbd> SALTAR</span><span><kbd>ESC</kbd> PAUSAR</span></div>
  <div class="mobile-controls" id="mobileControls">
   <div class="move-controls">
    <span class="move-help">MOVER · CORRER</span>
@@ -53,10 +66,13 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
    </div>
   </div>
  </div>
-</div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Toque no botão maior para bater ou arraste nele para ajustar a mira antes de soltar. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> movimenta em relação à câmera; <b>Shift</b> corre e <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Mire no chão com o mouse e clique com o botão esquerdo para tocar.</p><p>No chão, o toque para o outro lado sai como largada. No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O aviso “CORTE!” acima do atleta indica esse momento. No saque, pule e espere o aviso “SAQUE!” para sacar com força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
+</div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Toque no botão maior para bater ou arraste nele para ajustar a mira antes de soltar. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Mire no chão com o mouse e clique com o botão esquerdo para tocar.</p><p>No chão, o toque para o outro lado sai como largada. No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O contorno dourado indica o ápice. Para a cortada especial, corra antes de pular e acerte no ápice. No saque, o brilho indica a janela de força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
+<aside id="superCutIn" class="super-cut-in hidden" aria-label="Cortada especial">
+ <div class="super-panel"><div id="superPortrait" class="super-portrait" role="img"></div><strong>ATAQUE ESPECIAL</strong></div>
+</aside>
 <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div>
  <h2 id="resultTitle"></h2><div id="resultContent"></div>
- <button id="resultNext" class="primary"></button><button id="resultBack" class="textbtn">VOLTAR AO MENU</button>
+ <div class="result-actions"><button id="resultNext" class="primary"></button><button id="resultBack" class="textbtn">VOLTAR AO MENU</button></div>
 </div></div>`;
 let game=new Game({role:'Ponteiro',difficulty:'Normal',quick:true,training:false},()=>{});let view=new View(document.querySelector('#stage'),game.players);let active=false, audio=null;
 function sound(type,position){if(type==='point')view.showCoachReaction(position?.team,game.xandao);if(type==='impact'){view.showImpact(position);if(audio)playExplosion(audio);return}if(!audio)return;let o=audio.createOscillator(),g=audio.createGain();let f={hit:190,pass:300,serve:240,point:520,whistle:900,net:120,jump:200,block:145}[type]||200;o.type=type==='whistle'?'sine':'triangle';o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(f*.65,audio.currentTime+.12);g.gain.setValueAtTime(.025,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.13);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.14)}
@@ -70,36 +86,55 @@ let progress={
  xandao:saved?.xandao===true,
 };
 let mode='match',warmup=0,resultHandled=false;
+let stopVictory;
 function saveProgress(){
  try{localStorage.setItem(progressKey,JSON.stringify(progress));}catch{}
+ updateProgressMenu();
+}
+function updateProgressMenu(){
  updateCoachName();
  $('career').textContent=progress.stage===career.length?'PÓDIO':progress.stage?'CONTINUAR CARREIRA':'CARREIRA';
 }
 function updateCoachName(){
  $('coachName').textContent=progress.xandao&&$('quick').checked?'TÉCNICO · XANDÃO':'TÉCNICO · JEFFERSON';
 }
-saveProgress();
+updateProgressMenu();
 $('quick').addEventListener('change',updateCoachName);
+function closeVictory(){
+ stopVictory?.();
+ stopVictory=undefined;
+ $('result').classList.remove('has-victory');
+}
 function showResult(title,content,label,next){
+ closeVictory();
  $('resultTitle').textContent=title;
  $('resultContent').innerHTML=content;
- $('resultNext').textContent=label;
- $('resultNext').onclick=next;
+ const nextButton=$('resultNext');
+ nextButton.textContent=label;
+ nextButton.onclick=next;
+ nextButton.classList.toggle('hidden',!next);
  $('result').classList.remove('hidden');
- $('resultNext').focus();
+ (next?nextButton:$('resultBack')).focus({preventScroll:true});
 }
-function showPodium(){
+function showPodium({preview=false}={}){
  const silver=opponents.find(team=>team.id===career[3].rivalTeam);
  const bronze=opponents.find(team=>team.id===career[2].rivalTeam);
- showResult('CAMPEÕES DA CARREIRA',`<div class="podium" aria-label="Pódio da carreira">
-  <div class="podium-silver"><span aria-label="Prata">🥈</span><strong>${silver.name}</strong><b>2º</b></div>
-  <div class="podium-gold"><span aria-label="Ouro">🥇</span><strong>${homeTeam.name}</strong><b>1º</b></div>
-  <div class="podium-bronze"><span aria-label="Bronze">🥉</span><strong>${bronze.name}</strong><b>3º</b></div>
- </div><p>4º Phanters · 5º Humanas</p>`,'NOVA CARREIRA',()=>{
+ showResult('CAMPEÕES DA CARREIRA',`<div class="victory-layout">${victoryMarkup}
+  <div class="victory-ranking">
+   <div class="podium" aria-label="Pódio da carreira">
+    <div class="podium-silver"><span aria-label="Prata">🥈</span><strong>${silver.name}</strong><b>2º</b></div>
+    <div class="podium-gold"><span aria-label="Ouro">🥇</span><strong>${homeTeam.name}</strong><b>1º</b></div>
+    <div class="podium-bronze"><span aria-label="Bronze">🥉</span><strong>${bronze.name}</strong><b>3º</b></div>
+   </div>
+   <p>4º Phanters · 5º Humanas</p>
+  </div>
+ </div>`,'NOVA CARREIRA',preview?null:()=>{
   progress.stage=0;
   saveProgress();
   start('career');
  });
+ $('result').classList.add('has-victory');
+ stopVictory=playVictory($('resultContent').querySelector('.victory-show'));
 }
 function finishMatch(){
  if(resultHandled||!game.rules.over)return;
@@ -125,10 +160,7 @@ function finishMatch(){
   showResult(won?'VITÓRIA':'DERROTA',`<p>${won?'Próximo adversário':'Revanche'} · ${next.name}</p>`,won?'PRÓXIMA PARTIDA':'TENTAR DE NOVO',()=>start('career'));
  }
 }
-function updateAthleteCard(){
- const athlete=athleteById($('athlete').value);
- if(!athlete)return;
- const portrait=$('athletePortrait');
+function setPortrait(portrait,athlete){
  const portraitUrl=athletePortraits['./assets/retratos/'+athlete.id+'.png'];
  portrait.classList.toggle('is-closeup',Boolean(portraitUrl));
  portrait.style.backgroundImage='url('+(portraitUrl||teamReference)+')';
@@ -144,6 +176,12 @@ function updateAthleteCard(){
   portrait.style.backgroundPosition=x/(sheetWidth-width)*100+'% '+y/(sheetHeight-height)*100+'%';
  }
  portrait.setAttribute('aria-label','Retrato de '+athlete.name);
+}
+
+function updateAthleteCard(){
+ const athlete=athleteById($('athlete').value);
+ if(!athlete)return;
+ setPortrait($('athletePortrait'),athlete);
  $('athleteName').textContent=athlete.name;
  $('athletePosition').textContent=athlete.role;
 }
@@ -164,6 +202,7 @@ const touchLayout=window.matchMedia('(pointer: coarse), (max-width: 700px), (max
 
 function start(nextMode){
  if(nextMode==='career'&&progress.stage===career.length){showPodium();return;}
+ closeVictory();
  mode=nextMode;
  const training=mode==='training';
  const stage=mode==='career'?career[progress.stage]:null;
@@ -179,6 +218,8 @@ function start(nextMode){
  view.resetMatchArt();
  showMatchTeams(game.teams);
  if(training){game.rules.server=1;game.serve();}
+ const face=ultraFaces.get(game.controlled.athleteId);
+ if(face?.url)new Image().src=face.url;
  active=true;
  tactics.sync();
  $('menu').classList.add('hidden');
@@ -193,6 +234,7 @@ $('career').onclick=()=>start('career');
 $('resume').onclick=()=>{game.paused=false;$('pause').classList.add('hidden')};
 $('restart').onclick=$('playAgain').onclick=()=>start(mode);
 $('back').onclick=$('resultBack').onclick=()=>{
+ closeVictory();
  touch.reset();
  active=false;
  game.xandao=false;
@@ -207,7 +249,7 @@ $('back').onclick=$('resultBack').onclick=()=>{
 $('helpBtn').onclick=()=>{touch.reset();$('help').classList.remove('hidden');if(active)game.paused=true};
 $('closeHelp').onclick=()=>{$('help').classList.add('hidden');if(active)game.paused=false};
 
-function canPlay(){return active&&!game.paused&&!game.rules.over&&warmup<=0&&!game.liberoOff}
+function canPlay(){return active&&!game.paused&&!game.rules.over&&warmup<=0&&!game.liberoOff&&!game.specialCutIn}
 function setAim(x,y,mobile=false){
  const point=view.pointer(x,y);
  if(!point)return;
@@ -246,6 +288,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){game.keys=
 const canvas=view.renderer.domElement;
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointermove',e=>{
+ if(game.specialCutIn)return;
  if(e.pointerType==='touch'){
   if(e.buttons)setAim(e.clientX,e.clientY,true);
  }else if(!game.touchAiming)setAim(e.clientX,e.clientY);
@@ -277,14 +320,12 @@ function updateHUD(){
  if(rules.over&&!hud.classList.contains('is-ended'))touch.reset();
  hud.classList.toggle('is-ended',rules.over);
  $('playAgain').classList.toggle('hidden',!rules.over);
- hud.classList.toggle('apex-ready',canPlay()&&game.controlled.apexHold>0);
  $('hint').textContent=matchHint();
 }
 
 function matchHint(){
  if(game.rules.over||warmup>0)return '';
  if(game.liberoOff)return 'AGUARDE O RETORNO DO LÍBERO';
- if(!game.paused&&game.controlled.apexHold>0)return game.awaitUserServe?'BATA AGORA · SAQUE VIAGEM POTENTE':'BATA AGORA · CORTADA MÁXIMA';
  if(touchLayout.matches){
   if(game.awaitUserServe)return 'TOQUE PARA SACAR · USE PULAR PARA SAQUE VIAGEM';
   return 'TOQUE PARA BATER · ARRASTE PARA MIRAR';
@@ -293,6 +334,26 @@ function matchHint(){
  if(!game.ball.live)return 'AGUARDE O SAQUE';
  const distance=Math.hypot(game.controlled.x-game.ball.x,game.controlled.z-game.ball.z);
  return distance<1.15?'CLIQUE PARA TOCAR':'APROXIME-SE DA BOLA';
+}
+
+let displayedCutIn=null;
+function updateCutIn(){
+ const cutIn=active&&!game.paused?game.specialCutIn:null;
+ const panel=$('superCutIn');
+ panel.classList.toggle('hidden',!cutIn);
+ if(cutIn&&cutIn!==displayedCutIn){
+  const athlete=athleteById(game.players[cutIn.playerId].athleteId);
+  const face=ultraFaces.get(athlete?.id);
+  const portrait=$('superPortrait');
+  portrait.classList.toggle('hidden',!face?.url);
+  if(face?.url){
+   portrait.style.backgroundImage='url('+face.url+')';
+   portrait.style.backgroundPosition=face.x+'% '+face.y+'%';
+   portrait.setAttribute('aria-label',athlete.name+' no momento da cortada especial');
+  }
+  panel.style.setProperty('--cut-in-time',cutIn.duration+'s');
+ }
+ displayedCutIn=cutIn;
 }
 
 let last=performance.now(),acc=0;
@@ -313,7 +374,11 @@ function frame(now){
  }
  view.render(game,warmup>0?10-warmup:null,canPlay());
  tactics.render(now);
+ updateCutIn();
  if(active){updateHUD();finishMatch();}
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+if(import.meta.env.DEV&&new URLSearchParams(location.search).get('preview')==='career-win'){
+ showPodium({preview:true});
+}

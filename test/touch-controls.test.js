@@ -67,7 +67,7 @@ test('movimento, pulo e mira podem ocorrer antes de soltar para tocar',()=>{
  controls.reset();assert.deepEqual(moves.at(-1),[0,0]);
 });
 
-test('movimento pelo analógico é 10% mais veloz no mesmo deslocamento e teclado conserva sua velocidade',()=>{
+test('movimento pelo analógico é 10% mais veloz no mesmo deslocamento e teclado usa a velocidade máxima',()=>{
  function speed({strength=0,keys={}}){
   const g=new Game({role:'Ponteiro',athlete:'leonel',difficulty:'Normal',quick:true},()=>{});
   Object.assign(g.ball,{live:true,targetTeam:1,x:4,y:3});
@@ -80,6 +80,6 @@ test('movimento pelo analógico é 10% mais veloz no mesmo deslocamento e teclad
   const original=(3.4+1.8*strength)*strength;
   assert.ok(Math.abs(speed({strength})/original-1.1)<1e-9);
  }
- assert.equal(speed({keys:{d:true}}),3.4);
+ assert.equal(speed({keys:{d:true}}),5.2);
  assert.equal(speed({keys:{d:true,shift:true}}),5.2);
 });

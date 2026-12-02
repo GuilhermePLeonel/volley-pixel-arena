@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game} from '../src/game.js';
+import {PLAYER_NET_GAP,MAX_SPIKE_SPEED} from '../src/physics.js';
+
+const frame=1/60;
+const makeGame=(notify=()=>{})=>new Game({role:'Ponteiro',difficulty:'Normal',quick:true},notify);
+
+test('ângulo forte do fundo usa a altura da bola e a distância da rede nos dois lados',()=>{
+ for(const team of [0,1]){
+  const g=makeGame(),p=g.players[team*6+2], sign=team?-1:1;
+  p.y=2;
+  g.aim={x:1.3*sign,z:1};
+  let lastDepth=0;
+  for(const distance of [3,4,5]){
+   Object.assign(g.ball,{x:-distance*sign,y:4.6,z:0,live:true});
+   p.x=g.ball.x;
+   const shot=g.planShot(p,g.aim,1,3);
+   assert.equal(shot.waypoint,null);
+   assert.equal(shot.power,1);
+   const depth=Math.abs(shot.destination.x);
+   assert.ok(depth>lastDepth&&depth<=9);
+   const netHeight=g.ball.y+(shot.destination.y-g.ball.y)*distance/(distance+depth);
+   assert.ok(Math.abs(netHeight-2.86)<1e-9);
+   assert.equal(shot.destination.z,g.aim.z);
+   lastDepth=depth;
+  }
+  g.ball.y=3.3;
+  const fallback=g.planShot(p,g.aim,1,3);
+  assert.equal(fallback.power,.65);
+  assert.deepEqual(fallback.destination,{...g.aim,y:.3});
+  assert.ok(fallback.gravity>0);
+  assert.deepEqual(g.planShot(p,g.aim,.65,3).destination,fallback.destination);
+  assert.equal(g.planShot(p,g.aim,.25,3,2).kind,'Largada');
+ }
+});
+
+test('cortada forte corrigida do fundo cruza a rede sem desvio e cai no alvo recalculado',()=>{
+ for(const team of [0,1]){
+  const g=makeGame(),p=g.players[team*6+2],sign=team?-1:1;
+  Object.assign(p,{x:-4*sign,y:2,z:0,takeoffX:-4*sign});
+  Object.assign(g.ball,{x:p.x,y:4.6,z:p.z,live:true});
+  Object.assign(g.rules,{side:team,touches:2,last:null});
+  assert.ok(g.contact(p,{x:1.3*sign,z:1},1));
+  const {target}=g.flight;
+  assert.ok(Math.abs(target.x)>5);
+  assert.equal(g.ball.assistTarget,null);
+  assert.equal(g.ball.gravity,0);
+  g.hitLock=10;
+  for(let i=0;i<150&&g.ball.live;i++)g.update(frame);
+  assert.equal(g.rules.points[team],1);
+  assert.ok(Math.abs(g.ball.x-target.x)<1e-9);
+  assert.ok(Math.abs(g.ball.z-target.z)<1e-9);
+ }
+});
+
+function jumpAttack({run=false,moveAtBoundary=false,peak=true,x=-2,y=3.2,notify}={}){
+ const g=makeGame(notify),p=g.controlled;
+ Object.assign(p,{x:moveAtBoundary?-PLAYER_NET_GAP:x,z:0});
+ Object.assign(g.ball,{x:5,y:5,live:true,targetTeam:1,gravity:0});
+ g.hitLock=10;
+ if(run){
+  g.keys={w:true};
+  for(let i=0;i<10;i++)g.update(frame);
+  g.keys={};
+ }
+ g.special();
+ if(peak)while(p.vy>0)g.update(frame);
+ else for(let i=0;i<10;i++)g.update(frame);
+ Object.assign(g.rules,{side:0,touches:2,last:5});
+ Object.assign(g.ball,{x:p.x,y,z:p.z,targetTeam:0});
+ g.aim={x:6,z:.65};
+ g.hitLock=0;
+ assert.ok(g.userTouch());
+ return g;
+}
+
+test('só corrida de aproximação real seguida de acerto no ápice ativa a cortada especial',()=>{
+ const strong=jumpAttack();
+ assert.equal(strong.ball.comet,true);
+ assert.equal(strong.specialCutIn,null);
+ assert.equal(jumpAttack({run:true,peak:false}).specialCutIn,null);
+ assert.equal(jumpAttack({run:true,moveAtBoundary:true}).specialCutIn,null);
+ const inaccessible=jumpAttack({run:true,x:-6,y:3.15});
+ assert.equal(inaccessible.ball.comet,false);
+ assert.equal(inaccessible.specialCutIn,null);
+
+ const impacts=[];
+ const special=jumpAttack({run:true,notify:(type,data)=>{if(type==='impact')impacts.push(data);}});
+ const {ball,clock}=special;
+ const initial={x:ball.x,y:ball.y,z:ball.z};
+ assert.equal(special.flight.special,true);
+ assert.ok(special.specialCutIn.duration>0&&special.specialCutIn.duration<=3);
+ assert.ok(Math.hypot(ball.vx,ball.vy,ball.vz)>Math.hypot(strong.ball.vx,strong.ball.vy,strong.ball.vz));
+ assert.equal(special.userTouch(),false);
+ let frames=0;
+ while(special.specialCutIn&&frames++<181){
+  special.update(frame);
+  assert.deepEqual({x:ball.x,y:ball.y,z:ball.z},initial);
+  assert.equal(special.clock,clock);
+ }
+ assert.equal(special.specialCutIn,null);
+ assert.equal(impacts.length,1);
+ assert.equal(impacts[0].special,true);
+ special.update(frame);
+ assert.notEqual(ball.x,initial.x);
+});
+
+test('rede segura jogadores e bots em seus lados, inclusive durante o bloqueio',()=>{
+ const g=makeGame(),player=g.controlled;
+ Object.assign(g.ball,{x:5,y:5,live:true,targetTeam:1,gravity:0});
+ Object.assign(player,{x:-PLAYER_NET_GAP-.22,z:0});
+ g.hitLock=10;
+ for(const bot of [g.players[1],g.players[7]]){
+  const sign=bot.team?1:-1;
+  Object.assign(bot,{x:sign*(PLAYER_NET_GAP+.03),navX:0,navZ:bot.z,moveVX:-sign*22,moveVZ:0});
+ }
+ g.keys={w:true};
+ g.special();
+ for(let i=0;i<35;i++){
+  g.update(frame);
+  assert.ok(g.players.every(p=>p.x*(p.team?1:-1)>=PLAYER_NET_GAP));
+ }
+ assert.equal(player.x,-PLAYER_NET_GAP);
+ assert.ok(player.y>1);
+ g.hitLock=0;
+ g.flight={kind:'attack',team:1,origin:{x:2,y:3,z:0}};
+ assert.equal(g.tryBlock(1,2.8,player.z),true);
+});
+
+test('rival pode lançar cometa mais rápido na janela alta sem congelar a partida',()=>{
+ const impacts=[],g=makeGame((type,data)=>{if(type==='impact')impacts.push(data);});
+ const rival=g.players[8];
+ Object.assign(rival,{x:2,y:1.47,vy:1.05,z:0,takeoffX:2});
+ Object.assign(g.ball,{x:2,y:3.45,z:0,live:true});
+ Object.assign(g.rules,{side:1,touches:2,last:null});
+ g.aiAttackAim=()=>({x:-7,z:.2});
+ const random=Math.random;
+ try{Math.random=()=>.07;assert.ok(g.aiHit(rival));}
+ finally{Math.random=random;}
+ assert.equal(g.flight.special,true);
+ assert.equal(g.specialCutIn,null);
+ assert.equal(impacts[0].special,true);
+ assert.ok(Math.hypot(g.ball.vx,g.ball.vy,g.ball.vz)>MAX_SPIKE_SPEED);
+ const x=g.ball.x;
+ g.update(frame);
+ assert.notEqual(g.ball.x,x);
+});

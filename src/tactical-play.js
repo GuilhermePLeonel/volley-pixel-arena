@@ -1,4 +1,4 @@
-import {clamp,dist} from './physics.js';
+import {clamp,dist,PLAYER_NET_GAP} from './physics.js';
 import {approachFor,attackOption,infiltrationTarget,isFront,officialZone,orient,preferredPosition,receptionFormation,rotations,settingZone} from './tactics.js';
 
 export const botSpeed=game=>game.difficulty==='Muito difícil'?5.65:game.difficulty==='Fácil'?3.65:game.difficulty==='Difícil'?5.05:4.35;
@@ -18,7 +18,7 @@ export function receptionUnit(own,rotation){
 
 function put(plan,p,target,responsibility,priority=0){
  const spot=local(p.team,target);
- plan.jobs.set(p.id,{target:orient(p.team,clamp(spot.x,-9.85,-.43),clamp(spot.z,-5.25,5.25)),responsibility,priority});
+ plan.jobs.set(p.id,{target:orient(p.team,clamp(spot.x,-9.85,-PLAYER_NET_GAP),clamp(spot.z,-5.25,5.25)),responsibility,priority});
 }
 
 function receive(plan,own,rotation,path,team){

@@ -1,4 +1,4 @@
-import {clamp,dist,trajectory} from './physics.js';
+import {clamp,clampPlayerX,dist,trajectory} from './physics.js';
 import {isFront,officialZone,receptionFormation,preferredPosition} from './tactics.js';
 import {botSpeed,createTeamPlan,receptionBonus} from './tactical-play.js';
 export {attackSpot,isFront,receptionFormation,rotationSlot,serverIndex} from './tactics.js';
@@ -81,7 +81,10 @@ function moveSmoothly(p,dest,speed,dt){
  let ax=d?dx/d*targetSpeed:0,az=d?dz/d*targetSpeed:0,smooth=1-Math.exp(-10*dt);
  p.moveVX+=(ax-p.moveVX)*smooth;p.moveVZ+=(az-p.moveVZ)*smooth;
  let vx=p.moveVX,vz=p.moveVZ,step=Math.hypot(vx,vz)*dt;
- if(step>d&&d<.3){p.x=p.navX;p.z=p.navZ;p.moveVX=0;p.moveVZ=0}else{p.x+=vx*dt;p.z+=vz*dt}
+ let x;
+ if(step>d&&d<.3){x=p.navX;p.z=p.navZ;p.moveVX=0;p.moveVZ=0}else{x=p.x+vx*dt;p.z+=vz*dt}
+ p.x=clampPlayerX(x,p.team);
+ if(p.x!==x)p.moveVX=0;
  let velocity=Math.hypot(p.moveVX,p.moveVZ);p.moving=p.moving?velocity>.24:velocity>.45;
  if(p.moving){let wanted=Math.atan2(p.moveVZ,p.moveVX),delta=Math.atan2(Math.sin(wanted-p.facing),Math.cos(wanted-p.facing));p.facing+=delta*(1-Math.exp(-7*dt));p.anim+=dt*velocity;p.action='run'}else p.action='idle';
 }
@@ -98,7 +101,7 @@ function avoidTeammates(player,target,own,urgent){
   sideStep-=side*(.68-Math.abs(lateral))*(1-Math.max(0,ahead)/1.85);
  }
  sideStep=clamp(sideStep,-.7,.7)*(urgent?.45:1);
- return {x:clamp(target.x-dz/d*sideStep,player.team?.43:-10.4,player.team?10.4:-.43),
+ return {x:clampPlayerX(target.x-dz/d*sideStep,player.team),
   z:clamp(target.z+dx/d*sideStep,-5.45,5.45)};
 }
 
