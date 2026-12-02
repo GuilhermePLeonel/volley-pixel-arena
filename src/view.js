@@ -12,6 +12,7 @@ import crestUrl from './assets/atletica-financas.webp';
 const athleteSprites=import.meta.glob('./assets/atletas/*.{png,webp}',{eager:true,query:'?url',import:'default'});
 import {teamUniform} from './sprite-variants.js';
 import {athleteById} from './roster.js';
+import {mountGym,venueLooks} from './supercopa/venues.js';
 const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
 const uniformKey=(athleteId,team,alternate)=>team.id+':'+athleteId+':'+alternate;
 const loader=new THREE.TextureLoader();
@@ -298,7 +299,46 @@ export class View{
   return this.uniformTexture(player.athleteId,team,player.role==='Líbero');
  }
  showImpact(pos){this.impact.material.map=pos.special?this.powerEffects.blueFire:this.impactTexture;this.impact.position.set(pos.x,pos.y,pos.z);this.impactDuration=pos.special?.55:.42;this.impactTime=this.impactDuration;this.impact.visible=true} box(x,y,z,w,h,d,color){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);m.receiveShadow=true;this.scene.add(m);return m}
- buildCourt(){this.box(0,-.38,0,34,.6,25,0x1b1b1b);this.box(0,-.03,0,23,.08,14,0x39342f);this.box(-4.5,.02,0,9,.08,9,0xe3a26e);this.box(4.5,.02,0,9,.08,9,0xdd9566);const line=(x,z,w,d)=>this.box(x,.075,z,w,.025,d,0xf6e8d0);line(0,-4.5,18,.07);line(0,4.5,18,.07);line(-9,0,.07,9);line(9,0,.07,9);line(-3,0,.055,9);line(3,0,.055,9);line(0,0,.08,9);for(let z of [-5,5])this.box(0,1.35,z,.15,2.7,.15,0xc4d5d3);for(let z of [-4.5,4.5]){for(let i=0;i<8;i++)this.box(0,2.625+i*.125,z,.075,.125,.075,i%2?0xf9f5ea:0xe53935)}let net=new THREE.Mesh(new THREE.PlaneGeometry(9.8,1.0,20,5),new THREE.MeshBasicMaterial({color:0xd7e8e2,wireframe:true,transparent:true,opacity:.35,side:THREE.DoubleSide}));net.rotation.y=Math.PI/2;net.position.set(0,2.07,0);this.scene.add(net);this.box(0,2.57,0,.08,.08,10,0xf9f2df);for(let i=0;i<4;i++){this.box(0,.3+i*.45,-8.5-i*.55,27,.45,.8,0x292929);this.box(0,.3+i*.45,8.5+i*.55,27,.45,.8,0x292929)} }
+ buildCourt(){
+  this.box(0,-.38,0,34,.6,25,0x1b1b1b);
+  this.courtBorder=this.box(0,-.03,0,23,.08,14,0x39342f);
+  this.courtFloor=[this.box(-4.5,.02,0,9,.08,9,0xe3a26e),this.box(4.5,.02,0,9,.08,9,0xdd9566)];
+  const line=(x,z,w,d)=>this.box(x,.075,z,w,.025,d,0xf6e8d0);
+  line(0,-4.5,18,.07);line(0,4.5,18,.07);line(-9,0,.07,9);line(9,0,.07,9);
+  line(-3,0,.055,9);line(3,0,.055,9);line(0,0,.08,9);
+  for(const z of [-5,5])this.box(0,1.35,z,.15,2.7,.15,0xc4d5d3);
+  for(const z of [-4.5,4.5]){
+   for(let i=0;i<8;i++)this.box(0,2.625+i*.125,z,.075,.125,.075,i%2?0xf9f5ea:0xe53935);
+  }
+  const net=new THREE.Mesh(new THREE.PlaneGeometry(9.8,1,20,5),
+   new THREE.MeshBasicMaterial({color:0xd7e8e2,wireframe:true,transparent:true,opacity:.35,side:THREE.DoubleSide}));
+  net.rotation.y=Math.PI/2;
+  net.position.set(0,2.07,0);
+  this.scene.add(net);
+  this.box(0,2.57,0,.08,.08,10,0xf9f2df);
+  for(let i=0;i<4;i++){
+   this.box(0,.3+i*.45,-8.5-i*.55,27,.45,.8,0x292929);
+   this.box(0,.3+i*.45,8.5+i*.55,27,.45,.8,0x292929);
+  }
+ }
+ setVenue(id){
+  if(this.venue===id)return;
+  this.venue=id;
+  if(this.venueArt){
+   this.scene.remove(this.venueArt);
+   this.venueArt.traverse(mesh=>{
+    mesh.geometry?.dispose();
+    mesh.material?.dispose();
+   });
+   this.venueArt=null;
+  }
+  const look=venueLooks[id];
+  const floors=look?.floor??[0xe3a26e,0xdd9566];
+  this.courtFloor.forEach((mesh,i)=>mesh.material.color.setHex(floors[i]));
+  this.courtBorder.material.color.setHex(look?.border??0x39342f);
+  this.scene.background.setHex(look?.background??0x101010);
+  if(look)this.venueArt=mountGym(this,look);
+ }
  shadow(r){let m=new THREE.Mesh(new THREE.CircleGeometry(r,24),new THREE.MeshBasicMaterial({color:0x141110,transparent:true,opacity:.25,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.09;this.scene.add(m);return m}
  texture(c){let t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.colorSpace=THREE.SRGBColorSpace;return t}
  makePlayer(p){let texture=this.atlases.original.clone();texture.repeat.set(1/12,1/12);texture.needsUpdate=true;let sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));sprite.center.set(.5,.1);sprite.scale.set(1.85,1.85,1);this.scene.add(sprite);let shadow=this.shadow(.33);let marker=new THREE.Mesh(new THREE.RingGeometry(.4,.46,32),new THREE.MeshBasicMaterial({color:0xff8a30,side:THREE.DoubleSide}));marker.rotation.x=-Math.PI/2;this.scene.add(marker);return {sprite,shadow,marker,atlas:this.atlases.original}}

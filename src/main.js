@@ -29,7 +29,7 @@ const app=document.querySelector('#app');
 app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="topbar"><div class="brand"><img class="brand-mark" src="${rinoIcon}" alt=""><div><b>VOLLEY <em>RINO</em></b><small>ARENA · 2.5D</small></div></div><div class="top-right"><span class="live-dot"></span><span class="venue">QUADRA CENTRAL</span><span class="divider"></span> <button id="helpBtn">CONTROLES</button></div></header><main id="menu" class="menu"><div class="menu-intro"><div class="eyebrow"><span></span> O JOGO É SEU</div><h1>ENTRE<br><span class="title-line">EM <i>QUADRA.</i></span></h1><p>Monte sua jogada, encontre o espaço e faça a bola cair. Uma experiência de vôlei em 2.5D para jogar no navegador.</p></div><div class="menu-setup"><div class="team-selectors">
  <div class="fixed-team"><small>SEU TIME</small><strong>${homeTeam.name}</strong></div>
  <label>ADVERSÁRIO<select id="rivalTeam"></select></label>
-</div><div class="menu-grid"><label>POSIÇÃO<select id="role"><option>Ponteiro</option><option>Levantador</option><option>Oposto</option><option>Central</option><option>Líbero</option></select></label><label>ATLETA<select id="athlete"></select></label><label>DIFICULDADE<select id="difficulty"><option>Normal</option><option>Fácil</option><option>Difícil</option></select></label></div><div class="athlete-card"><div id="athletePortrait" class="athlete-portrait" role="img"></div><div><small>ATLETA SELECIONADO</small><strong id="athleteName"></strong><span id="athletePosition"></span><span id="coachName" class="coach-name">TÉCNICO · JEFFERSON</span></div></div><div class="menu-actions"><button id="play" class="primary">JOGAR PARTIDA <span>↗</span></button><button id="train" class="secondary">TREINAR</button><button id="career" class="secondary">CARREIRA</button></div><label class="check"><input id="quick" type="checkbox" checked> PARTIDA RÁPIDA <span>· SET ATÉ 7 PONTOS</span></label><div class="menu-note"><b>01 / PROTÓTIPO JOGÁVEL</b><span>TECLADO + MOUSE</span></div></div></main><div id="hud" class="hud hidden">
+</div><div class="menu-grid"><label>POSIÇÃO<select id="role"><option>Ponteiro</option><option>Levantador</option><option>Oposto</option><option>Central</option><option>Líbero</option></select></label><label>ATLETA<select id="athlete"></select></label><label>DIFICULDADE<select id="difficulty"><option>Normal</option><option>Fácil</option><option>Difícil</option></select></label></div><div class="athlete-card"><div id="athletePortrait" class="athlete-portrait" role="img"></div><div><small>ATLETA SELECIONADO</small><strong id="athleteName"></strong><span id="athletePosition"></span><span id="coachName" class="coach-name">TÉCNICO · JEFFERSON</span></div></div><div class="menu-actions"><button id="play" class="primary">JOGAR PARTIDA <span>↗</span></button><button id="train" class="secondary">TREINAR</button><button id="career" class="secondary">CARREIRA</button><button id="supercopa" class="secondary" type="button">SUPERCOPA</button></div><label class="check"><input id="quick" type="checkbox" checked> PARTIDA RÁPIDA <span>· SET ATÉ 7 PONTOS</span></label><div class="menu-note"><b>01 / PROTÓTIPO JOGÁVEL</b><span>TECLADO + MOUSE</span></div></div></main><div id="hud" class="hud hidden">
  <div class="hud-top">
   <div class="scoreboard">
    <div class="score" aria-label="Placar">
@@ -40,6 +40,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
     <div class="team rival"><div><small>ADVERSÁRIO</small><b id="rivalName"></b></div><span id="rivalChip" class="team-chip"></span></div>
    </div>
    <div class="match-meta"><span id="serve">● SAQUE RINO FINANÇAS</span><span id="touches">0 / 3 TOQUES</span><span id="rotation">ROTAÇÃO P1</span></div>
+   <div class="cup-match-venue hidden" id="matchVenue"></div>
   </div>
   <button id="pauseTouch" class="pause-touch" type="button" aria-label="Opções da partida">Ⅱ</button>
   <div class="game-status">
@@ -88,7 +89,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
   </div>
  </div>
 </dialog>`;
-let game,view,tactics;
+let game,view,tactics,cup;
 let active=false,loading=false,audio=null;
 function sound(type,position){if($('matchLoader').open)return;if(type==='point')view.showCoachReaction(position?.team,game.xandao);if(type==='impact'){view.showImpact(position);if(audio)playExplosion(audio);return}if(!audio)return;let o=audio.createOscillator(),g=audio.createGain();let f={hit:190,pass:300,serve:240,point:520,whistle:900,net:120,jump:200,block:145}[type]||200;o.type=type==='whistle'?'sine':'triangle';o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(f*.65,audio.currentTime+.12);g.gain.setValueAtTime(.025,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.13);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.14)}
 const $=id=>document.getElementById(id);
@@ -155,6 +156,16 @@ function finishMatch(){
  if(resultHandled||!game.rules.over)return;
  resultHandled=true;
  const won=game.rules.sets[0]>game.rules.sets[1];
+ if(mode==='supercopa'){
+  cup.record(won);
+  showResult(won?'VITÓRIA NA SUPERCOPA':'DERROTA NA SUPERCOPA',
+   won?'<p>Partida concluída. Volte ao mapa para continuar.</p>':'<p>A partida continua disponível na entrada do ginásio.</p>',
+   'VOLTAR À SUPERCOPA',()=>{
+    showMenu();
+    openSupercopa();
+   });
+  return;
+ }
  const previous=progress;
  progress=matchProgress(progress,{won,mode,quick:game.rules.quick});
  saveProgress();
@@ -230,6 +241,8 @@ function reportMatchAssets(ready,total){
 async function start(nextMode){
  if(loading)return;
  if(nextMode==='career'&&progress.stage===career.length){showPodium();return;}
+ const fixture=nextMode==='supercopa'?cup?.fixture():null;
+ if(nextMode==='supercopa'&&!fixture)return;
  loading=true;
  const loader=$('matchLoader');
  $('loadTitle').textContent='Preparando a quadra';
@@ -252,7 +265,7 @@ async function start(nextMode){
   ]);
   setLoadProgress(15,'Preparando os times');
   const training=nextMode==='training';
-  const stage=nextMode==='career'?career[progress.stage]:null;
+  const stage=fixture??(nextMode==='career'?career[progress.stage]:null);
   const nextGame=new Game({role:$('role').value,athlete:$('athlete').value,difficulty:stage?.difficulty??$('difficulty').value,
    quick:stage?true:$('quick').checked,training,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
   nextGame.xandao=progress.xandao&&isQuickMatch(nextMode,nextGame.rules.quick);
@@ -269,6 +282,7 @@ async function start(nextMode){
   setLoadProgress(90,'Montando a quadra');
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   view.resetMatchArt(nextGame);
+  view.setVenue(fixture?.id);
   view.render(nextGame,nextGame.xandao?0:null);
   const face=ultraFaces.get(nextGame.controlled.athleteId);
   if(face?.url)new Image().src=face.url;
@@ -278,6 +292,9 @@ async function start(nextMode){
   resultHandled=false;
   warmup=game.xandao?10:0;
   active=true;
+  if(fixture)cup.hide();
+  $('matchVenue').textContent=fixture?'SUPERCOPA · '+fixture.name:'';
+  $('matchVenue').classList.toggle('hidden',!fixture);
   showMatchTeams(game.teams);
   tactics.sync();
   app.classList.add('is-playing');
@@ -307,11 +324,14 @@ async function start(nextMode){
 $('play').onclick=()=>start('match');
 $('train').onclick=()=>start('training');
 $('career').onclick=()=>start('career');
+$('supercopa').onclick=openSupercopa;
 $('resume').onclick=()=>{game.paused=false;$('pause').classList.add('hidden')};
 $('restart').onclick=$('playAgain').onclick=()=>start(mode);
 $('matchLoader').addEventListener('cancel',event=>event.preventDefault());
-$('back').onclick=$('resultBack').onclick=$('loadBack').onclick=()=>{
+$('back').onclick=$('resultBack').onclick=$('loadBack').onclick=showMenu;
+function showMenu(){
  $('matchLoader').close();
+ cup?.hide();
  closeVictory();
  touch.reset();
  active=false;
@@ -323,7 +343,31 @@ $('back').onclick=$('resultBack').onclick=$('loadBack').onclick=()=>{
  $('pause').classList.add('hidden');
  $('hud').classList.add('hidden');
  $('menu').classList.remove('hidden');
-};
+}
+
+async function openSupercopa(){
+ if(active||loading)return;
+ const button=$('supercopa');
+ button.disabled=true;
+ try{
+  if(!cup){
+   const {createSupercopa}=await import('./supercopa/index.js');
+   cup=createSupercopa(app,{playMatch:()=>start('supercopa'),returnToMenu:showMenu});
+  }
+  if(active||loading)return;
+  $('menu').classList.add('hidden');
+  cup.open();
+ }catch(error){
+  console.error('Erro ao abrir a Supercopa',error);
+  showMenu();
+  showResult('SUPERCOPA INDISPONÍVEL','<p>Não foi possível abrir o campeonato.</p>','TENTAR DE NOVO',()=>{
+   showMenu();
+   openSupercopa();
+  });
+ }finally{
+  button.disabled=false;
+ }
+}
 $('helpBtn').onclick=()=>{touch.reset();$('help').classList.remove('hidden');if(active)game.paused=true};
 $('closeHelp').onclick=()=>{$('help').classList.add('hidden');if(active)game.paused=false};
 
