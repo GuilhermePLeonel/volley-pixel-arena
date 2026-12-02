@@ -84,13 +84,13 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
   const signal=changeScene(`<div class="cup-layout">
    <div class="cup-screen"><canvas width="${roadSize.width}" height="${roadSize.height}" tabindex="0" role="img" aria-label="Ônibus do Rino na estrada à noite"></canvas></div>
    <aside class="cup-panel"><h2>Subida da serra</h2>
-    <p>Desvie dos carros e mantenha o ônibus na pista.</p>
+    <p>Desvie dos carros até passar pelo arco de entrada de Vassouras.</p>
     <p class="cup-keyboard">Use A e D ou as setas para dirigir.</p>
     <progress class="cup-progress" max="100" value="0" aria-label="Percurso até Vassouras"></progress>
     <div class="cup-readout"><span data-distance>0% do percurso</span><span data-hits>0 / 3 batidas</span></div>
     ${stickMarkup}
     <p data-drive-result role="status">Faróis ligados</p>
-    <button type="button" class="primary cup-action hidden">CHEGAR AO CIEP</button>
+    <button type="button" class="primary cup-action hidden">ENTRAR EM VASSOURAS</button>
    </aside>
   </div>`);
   const road=newDrive(), direction=movement(by('.cup-stick'),signal);
@@ -110,11 +110,11 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
    }
    const hitLabel=road.hits+' / 3 batidas';
    if(hits.textContent!==hitLabel)hits.textContent=hitLabel;
-   const message=road.result==='arrival'?'Chegada ao CIEP 297':road.result==='crash'?'Viagem interrompida':
-    road.recentHit>0?'Batida na estrada':'Faróis ligados';
+   const message=road.result==='arrival'?'Chegada a Vassouras':road.result==='crash'?'Viagem interrompida após a batida':
+    road.recentHit>0?'Batida! Ônibus danificado.':'Faróis ligados';
    if(result.textContent!==message)result.textContent=message;
-   if(road.result){
-    action.textContent=road.result==='arrival'?'CHEGAR AO CIEP':'TENTAR DE NOVO';
+   if(road.result&&road.recentHit===0){
+    action.textContent=road.result==='arrival'?'ENTRAR EM VASSOURAS':'TENTAR DE NOVO';
     action.classList.remove('hidden');
    }
   });

@@ -61,6 +61,41 @@ test('ônibus mantém sua faixa e volta a ficar reto quando o volante é solto',
  assert.ok(bus.bump>.8);
 });
 
+test('a batida retira o carro do trânsito e sinaliza o dano mesmo no último impacto',()=>{
+ const bus=newDrive();
+ bus.distance=88;
+ bus.steer=-.63;
+ bus.hits=2;
+ for(let i=0;i<4&&bus.hits===2;i++)drive(bus,0,1/60);
+ assert.equal(bus.result,'crash');
+ assert.equal(bus.hits,3);
+ assert.equal(bus.wrecks.size,1);
+ assert.equal(bus.recentHit,2);
+ const wreck=bus.wrecks.values().next().value;
+ assert.ok(bus.distance<wreck.car.distance,'o impacto ocorre à frente do ônibus');
+ assert.equal(wreck.start,bus.time);
+ const distance=bus.distance;
+ for(let i=0;i<119;i++)drive(bus,1,1/60);
+ assert.ok(bus.recentHit>0);
+ drive(bus,1,1/30);
+ assert.equal(bus.recentHit,0);
+ assert.equal(bus.distance,distance);
+ assert.equal(bus.steer,-.63);
+ assert.equal(bus.wrecks.size,1);
+});
+
+test('a viagem segue até o ônibus atravessar o arco de Vassouras',()=>{
+ const bus=newDrive();
+ bus.distance=1460;
+ drive(bus,0,1/60);
+ assert.equal(bus.result,null);
+ assert.ok(driveProgress(bus)<100);
+ for(let i=0;i<70;i++)drive(bus,0,1/60);
+ assert.equal(bus.result,'arrival');
+ assert.equal(driveProgress(bus),100);
+ assert.ok(bus.distance>=1460+28,'a traseira também passa pelo arco');
+});
+
 test('vira-copo acelera após acertos, dá novas tentativas e encerra no terceiro copo',()=>{
  const duel=newDuel();
  assert.equal(turnCup(duel),false);

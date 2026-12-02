@@ -4,8 +4,8 @@ Campeonato de vôlei em Vassouras com quatro quadras e três atividades em pixel
 
 ## Percurso
 
-1. O ônibus do Rino sobe a serra à noite, com a câmera acima e atrás dele. Os dois fachos se encontram e iluminam cerca de dois comprimentos de ônibus à frente. Fora deles, há luz ambiente fraca e os pontos de luz dos carros e postes. O jogador inclina o veículo ao desviar e, em dois momentos da viagem, a torcida faz o ônibus se apoiar brevemente sobre duas rodas.
-2. O time chega ao alojamento no CIEP, que também abriga a primeira quadra. O mapa é uma cidade retangular, pequena, vista de cima, com movimento livre em oito direções. A arte é original, inspirada nos RPGs de 16 bits. Palmeiras, igrejas e escolas ajudam a identificar os quarteirões.
+1. O ônibus do Rino sobe a serra à noite, com a câmera acima e atrás dele. Os dois fachos se encontram e iluminam cerca de dois comprimentos de ônibus à frente. Fora deles, há luz ambiente fraca e os pontos de luz dos carros e postes. A direção lateral depende do jogador. Em dois momentos, a torcida faz o ônibus se apoiar brevemente sobre duas rodas. Ao bater, o ônibus pisca em vermelho e branco por dois segundos, e o carro gira, sai da pista e explode.
+2. A viagem termina depois que o ônibus atravessa o arco com o letreiro **VASSOURAS**. No mapa, o time começa no alojamento do CIEP, que também abriga a primeira quadra. A cidade é compacta, em pixel art vista de cima, com movimento livre em oito direções. Palmeiras, igrejas e escolas ajudam a identificar os quarteirões.
 3. As partidas seguem a ordem **Quadra do CIEP → Thiago Costa → Sombrinha → Arena Sombrão**. Thiago Costa fica a um quarteirão do CIEP. Sombrinha e Arena Sombrão ficam lado a lado. Entre os demais pontos há um trajeto curto a pé.
 4. Na festa, o jogador disputa o vira-copo contra outro competidor adulto. Há uma multidão com copos, cordões de lâmpadas e um brinquedo de parque em forma de barca ao longe. Na barra vertical, o jogador acerta quando o marcador branco coincide com a faixa verde. A disputa termina quando um competidor completa três copos. O marcador acelera após cada acerto.
 
