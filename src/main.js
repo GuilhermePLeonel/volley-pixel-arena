@@ -3,17 +3,14 @@ import xandaoPortrait from './assets/xandao-retrato.png';
 import xandaoDeparture from './assets/xandao-despedida.png';
 import petition from './assets/xandao-abaixo-assinado.png';
 import './style.css';
-import {Game} from './game.js';
 import {rotations} from './tactics.js';
-import {installTacticalPanel} from './tactical-debug.js';
-import {View} from './view.js';
 import {clamp} from './physics.js';
 import {courtAim,installTouchControls} from './touch-controls.js';
 import {playExplosion} from './audio.js';
 import {playVictory,victoryMarkup} from './celebration.js';
 import {athletesForRole,athleteById} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
-import teamReference from './assets/equipe-referencia.png';
+import teamReference from './assets/equipe-referencia-menu.webp';
 import rinoIcon from './assets/volley-rino.png';
 const athletePortraits=import.meta.glob('./assets/retratos/*.png',{eager:true,query:'?url',import:'default'});
 import ultraAtlasOne from './assets/ultra/roster-1.webp';
@@ -73,9 +70,22 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
 <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div>
  <h2 id="resultTitle"></h2><div id="resultContent"></div>
  <div class="result-actions"><button id="resultNext" class="primary"></button><button id="resultBack" class="textbtn">VOLTAR AO MENU</button></div>
-</div></div>`;
-let game=new Game({role:'Ponteiro',difficulty:'Normal',quick:true,training:false},()=>{});let view=new View(document.querySelector('#stage'),game.players);let active=false, audio=null;
-function sound(type,position){if(type==='point')view.showCoachReaction(position?.team,game.xandao);if(type==='impact'){view.showImpact(position);if(audio)playExplosion(audio);return}if(!audio)return;let o=audio.createOscillator(),g=audio.createGain();let f={hit:190,pass:300,serve:240,point:520,whistle:900,net:120,jump:200,block:145}[type]||200;o.type=type==='whistle'?'sine':'triangle';o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(f*.65,audio.currentTime+.12);g.gain.setValueAtTime(.025,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.13);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.14)}
+</div></div>
+<div class="menu-backdrop" style="--rino-mark:url('${rinoIcon}')" aria-hidden="true"></div>
+<dialog id="matchLoader" aria-labelledby="loadTitle">
+ <div class="loading-panel">
+  <img src="${rinoIcon}" alt="" width="96" height="96">
+  <h2 id="loadTitle" tabindex="-1">Preparando a quadra</h2>
+  <progress id="loadProgress" aria-label="Carregando a partida"></progress>
+  <div id="loadActions" class="hidden">
+   <button id="loadRetry" class="primary" type="button">TENTAR DE NOVO</button>
+   <button id="loadBack" class="textbtn" type="button">VOLTAR AO MENU</button>
+  </div>
+ </div>
+</dialog>`;
+let game,view,tactics;
+let active=false,loading=false,audio=null;
+function sound(type,position){if($('matchLoader').open)return;if(type==='point')view.showCoachReaction(position?.team,game.xandao);if(type==='impact'){view.showImpact(position);if(audio)playExplosion(audio);return}if(!audio)return;let o=audio.createOscillator(),g=audio.createGain();let f={hit:190,pass:300,serve:240,point:520,whistle:900,net:120,jump:200,block:145}[type]||200;o.type=type==='whistle'?'sine':'triangle';o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(f*.65,audio.currentTime+.12);g.gain.setValueAtTime(.025,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.13);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.14)}
 const $=id=>document.getElementById(id);
 const progressKey='volley-rino-progress-v1';
 let saved;
@@ -200,48 +210,94 @@ function showMatchTeams([home,rival]){
 
 const touchLayout=window.matchMedia('(pointer: coarse), (max-width: 700px), (max-height: 500px) and (max-width: 900px)');
 
-function start(nextMode){
+async function start(nextMode){
+ if(loading)return;
  if(nextMode==='career'&&progress.stage===career.length){showPodium();return;}
+ loading=true;
+ const loader=$('matchLoader');
+ $('loadTitle').textContent='Preparando a quadra';
+ $('loadProgress').classList.remove('hidden');
+ $('loadActions').classList.add('hidden');
+ if(!loader.open)loader.showModal();
+ $('loadTitle').focus();
  closeVictory();
- mode=nextMode;
- const training=mode==='training';
- const stage=mode==='career'?career[progress.stage]:null;
- resultHandled=false;
- $('result').classList.add('hidden');
  touch.reset();
- if(!audio)audio=new AudioContext();
- audio.resume();
- game=new Game({role:$('role').value,athlete:$('athlete').value,difficulty:stage?.difficulty??$('difficulty').value,
-  quick:stage?true:$('quick').checked,training,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
- game.xandao=progress.xandao&&isQuickMatch(mode,game.rules.quick);
- warmup=game.xandao?10:0;
- view.resetMatchArt();
- showMatchTeams(game.teams);
- if(training){game.rules.server=1;game.serve();}
- const face=ultraFaces.get(game.controlled.athleteId);
- if(face?.url)new Image().src=face.url;
- active=true;
- tactics.sync();
- $('menu').classList.add('hidden');
- $('hud').classList.remove('hidden');
- $('pause').classList.add('hidden');
- if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
- updateHUD();
+ try{
+  if(!audio&&typeof AudioContext==='function')audio=new AudioContext();
+  audio?.resume().catch(()=>{});
+ }catch{}
+
+ try{
+  const [,{Game},{View},{installTacticalPanel}]=await Promise.all([
+   new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))),
+   import('./game.js'),import('./view.js'),import('./tactical-debug.js'),
+  ]);
+  const training=nextMode==='training';
+  const stage=nextMode==='career'?career[progress.stage]:null;
+  const nextGame=new Game({role:$('role').value,athlete:$('athlete').value,difficulty:stage?.difficulty??$('difficulty').value,
+   quick:stage?true:$('quick').checked,training,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
+  nextGame.xandao=progress.xandao&&isQuickMatch(nextMode,nextGame.rules.quick);
+  if(training){nextGame.rules.server=1;nextGame.serve();}
+
+  if(view)await view.prepareMatch(nextGame);
+  else{
+   view=await View.create($('stage'),nextGame);
+   bindCourtInput(view.renderer.domElement);
+   tactics=installTacticalPanel({getGame:()=>game,isActive:()=>active,resetInput:()=>{
+    touch.reset();game.keys={};game.paused=false;$('pause').classList.add('hidden');
+   }});
+  }
+  view.resetMatchArt();
+  view.render(nextGame,nextGame.xandao?0:null);
+  const face=ultraFaces.get(nextGame.controlled.athleteId);
+  if(face?.url)new Image().src=face.url;
+
+  game=nextGame;
+  mode=nextMode;
+  resultHandled=false;
+  warmup=game.xandao?10:0;
+  active=true;
+  showMatchTeams(game.teams);
+  tactics.sync();
+  app.classList.add('is-playing');
+  $('menu').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  $('pause').classList.add('hidden');
+  $('result').classList.add('hidden');
+  updateHUD();
+  loader.close();
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+  sound('whistle');
+  last=performance.now();
+  acc=0;
+  requestAnimationFrame(frame);
+ }catch(error){
+  console.error('Erro ao preparar a partida',error);
+  $('loadTitle').textContent='Não foi possível carregar a partida';
+  $('loadProgress').classList.add('hidden');
+  $('loadActions').classList.remove('hidden');
+  $('loadRetry').onclick=()=>start(nextMode);
+  $('loadRetry').focus();
+ }finally{
+  loading=false;
+ }
 }
 $('play').onclick=()=>start('match');
 $('train').onclick=()=>start('training');
 $('career').onclick=()=>start('career');
 $('resume').onclick=()=>{game.paused=false;$('pause').classList.add('hidden')};
 $('restart').onclick=$('playAgain').onclick=()=>start(mode);
-$('back').onclick=$('resultBack').onclick=()=>{
+$('matchLoader').addEventListener('cancel',event=>event.preventDefault());
+$('back').onclick=$('resultBack').onclick=$('loadBack').onclick=()=>{
+ $('matchLoader').close();
  closeVictory();
  touch.reset();
  active=false;
- game.xandao=false;
+ if(game){game.xandao=false;game.paused=false;}
  warmup=0;
  $('result').classList.add('hidden');
- tactics.sync();
- game.paused=false;
+ if(game)tactics.sync();
+ app.classList.remove('is-playing');
  $('pause').classList.add('hidden');
  $('hud').classList.add('hidden');
  $('menu').classList.remove('hidden');
@@ -249,7 +305,7 @@ $('back').onclick=$('resultBack').onclick=()=>{
 $('helpBtn').onclick=()=>{touch.reset();$('help').classList.remove('hidden');if(active)game.paused=true};
 $('closeHelp').onclick=()=>{$('help').classList.add('hidden');if(active)game.paused=false};
 
-function canPlay(){return active&&!game.paused&&!game.rules.over&&warmup<=0&&!game.liberoOff&&!game.specialCutIn}
+function canPlay(){return active&&!$('matchLoader').open&&!game.paused&&!game.rules.over&&warmup<=0&&!game.liberoOff&&!game.specialCutIn}
 function setAim(x,y,mobile=false){
  const point=view.pointer(x,y);
  if(!point)return;
@@ -261,7 +317,7 @@ function beginAim(){
  game.touchAiming=true;
  return true;
 }
-function cancelAim(){game.touchAiming=false}
+function cancelAim(){if(game)game.touchAiming=false}
 function endAim(){
  if(!game.touchAiming)return;
  cancelAim();
@@ -277,33 +333,32 @@ function moveAim(x,y,dt){
  }
 const touch=installTouchControls({stick:$('joystick'),knob:$('joystickKnob'),attack:$('attackTouch'),
  aimKnob:$('aimKnob'),jump:$('jumpTouch'),pause:$('pauseTouch'),canPlay,
- move:(x,y)=>{game.touchMove={x,y}},aim:moveAim,beginAim,endAim,cancelAim,onJump:()=>game.special(),onPause:togglePause});
-const tactics=installTacticalPanel({getGame:()=>game,isActive:()=>active,resetInput:()=>{
- touch.reset();game.keys={};game.paused=false;$('pause').classList.add('hidden');
-}});
-window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();game.keys[k]=true;const interactive=e.target instanceof Element&&e.target.closest('button,select,input');if(k==='escape'||(k===' '&&active&&!interactive))e.preventDefault();if(e.repeat)return;if(k===' '&&canPlay()&&!interactive)game.special();if(k==='escape'&&active){touch.reset();togglePause()}});
-window.addEventListener('keyup',e=>game.keys[e.key.toLowerCase()]=false);
-window.addEventListener('blur',()=>{game.keys={};touch.reset()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){game.keys={};touch.reset()}});
-const canvas=view.renderer.domElement;
-canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('pointermove',e=>{
- if(game.specialCutIn)return;
- if(e.pointerType==='touch'){
-  if(e.buttons)setAim(e.clientX,e.clientY,true);
- }else if(!game.touchAiming)setAim(e.clientX,e.clientY);
-});
-canvas.addEventListener('pointerdown',e=>{
- if(!canPlay())return;
- if(e.pointerType==='touch'){
-  e.preventDefault();
-  setAim(e.clientX,e.clientY,true);
-  canvas.setPointerCapture(e.pointerId);
- }else if(e.button===0){
-  setAim(e.clientX,e.clientY);
-  game.userTouch();
- }
-});
+ move:(x,y)=>{if(game)game.touchMove={x,y}},aim:moveAim,beginAim,endAim,cancelAim,onJump:()=>game.special(),onPause:togglePause});
+window.addEventListener('keydown',e=>{if(!active||$('matchLoader').open)return;let k=e.key.toLowerCase();game.keys[k]=true;const interactive=e.target instanceof Element&&e.target.closest('button,select,input');if(k==='escape'||(k===' '&&!interactive))e.preventDefault();if(e.repeat)return;if(k===' '&&canPlay()&&!interactive)game.special();if(k==='escape'){touch.reset();togglePause()}});
+window.addEventListener('keyup',e=>{if(game)game.keys[e.key.toLowerCase()]=false});
+function resetInput(){if(game)game.keys={};touch.reset()}
+window.addEventListener('blur',resetInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput()});
+function bindCourtInput(canvas){
+ canvas.addEventListener('contextmenu',e=>e.preventDefault());
+ canvas.addEventListener('pointermove',e=>{
+  if(!active||game.specialCutIn)return;
+  if(e.pointerType==='touch'){
+   if(e.buttons)setAim(e.clientX,e.clientY,true);
+  }else if(!game.touchAiming)setAim(e.clientX,e.clientY);
+ });
+ canvas.addEventListener('pointerdown',e=>{
+  if(!canPlay())return;
+  if(e.pointerType==='touch'){
+   e.preventDefault();
+   setAim(e.clientX,e.clientY,true);
+   canvas.setPointerCapture(e.pointerId);
+  }else if(e.button===0){
+   setAim(e.clientX,e.clientY);
+   game.userTouch();
+  }
+ });
+}
 function updateHUD(){
  const rules=game.rules;
  const player=[game.playerName(game.controlled),game.controlled.role].filter(Boolean).join(' · ');
@@ -356,29 +411,28 @@ function updateCutIn(){
  displayedCutIn=cutIn;
 }
 
-let last=performance.now(),acc=0;
+let last=0,acc=0;
 function frame(now){
+ if(!active||$('matchLoader').open)return;
  const dt=Math.min((now-last)/1000,.1);
  last=now;
  acc+=dt;
  while(acc>=1/60){
-  if(active){
-   if(warmup>0){
-    if(!game.paused)warmup=Math.max(0,warmup-1/60);
-   }else{
-    touch.update(1/60);
-    game.update(1/60);
-   }
+  if(warmup>0){
+   if(!game.paused)warmup=Math.max(0,warmup-1/60);
+  }else{
+   touch.update(1/60);
+   game.update(1/60);
   }
   acc-=1/60;
  }
  view.render(game,warmup>0?10-warmup:null,canPlay());
  tactics.render(now);
  updateCutIn();
- if(active){updateHUD();finishMatch();}
+ updateHUD();
+ finishMatch();
  requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
 if(import.meta.env.DEV&&new URLSearchParams(location.search).get('preview')==='career-win'){
  showPodium({preview:true});
 }

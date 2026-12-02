@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import crestUrl from './assets/atletica-financas.png';
 
 // Instanced, deliberately small figures keep the stands lively without heavy models.
 export class Stands {
- constructor(scene){
+ constructor(scene,crest){
   this.time=0;this.people=[];this.flags=[];this.dummy=new THREE.Object3D();
   let geometry=new THREE.SphereGeometry(.115,6,4),material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
   for(let side of [-1,1])for(let row=0;row<4;row++)for(let column=0;column<23;column++){
@@ -12,7 +11,7 @@ export class Stands {
   }
   this.crowd=new THREE.InstancedMesh(geometry,material,this.people.length);this.crowd.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.crowd.frustumCulled=false;
   this.people.forEach((person,i)=>this.crowd.setColorAt(i,new THREE.Color(person.orange?0xf28b24:0x101012)));scene.add(this.crowd);
-  let crest=new THREE.TextureLoader().load(crestUrl);crest.colorSpace=THREE.SRGBColorSpace;crest.anisotropy=2;
+  crest.anisotropy=2;
   let flagMaterial=new THREE.MeshBasicMaterial({map:crest,side:THREE.DoubleSide}),poleMaterial=new THREE.MeshStandardMaterial({color:0xd6d9d1,roughness:.8});
   for(let side of [-1,1])for(let x of [-6,5]){
    let z=side*9.75,pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,3.2,6),poleMaterial);pole.position.set(x,2.2,z);scene.add(pole);

@@ -8,19 +8,103 @@ import {makeBallTexture,addRefereeStand} from './court-art.js';
 import coachCelebration from './assets/jefferson-reaction.webp';
 import originalAtlas from './assets/volley-original.png';
 import coachSprite from './assets/atletas/jefferson.webp';
+import crestUrl from './assets/atletica-financas.png';
 const athleteSprites=import.meta.glob('./assets/atletas/*.{png,webp}',{eager:true,query:'?url',import:'default'});
 import {teamUniform} from './sprite-variants.js';
 import {athleteById} from './roster.js';
 const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
+const loader=new THREE.TextureLoader();
+const athleteUrls=new Map(Object.entries(athleteSprites).map(([path,url])=>[
+ path.split('/').pop().replace(/\.(png|webp)$/,''),url,
+]));
+
+async function loadTexture(url){
+ const texture=await loader.loadAsync(url);
+ await texture.image.decode();
+ texture.colorSpace=THREE.SRGBColorSpace;
+ return texture;
+}
+
+async function loadSprite(url){
+ const texture=await loadTexture(url);
+ texture.magFilter=THREE.NearestFilter;
+ texture.minFilter=THREE.NearestFilter;
+ return texture;
+}
+
+async function loadLineup(game,atlases){
+ const ids=new Set([...game.players.map(player=>player.baseAthleteId),...game.liberoAthletes,game.rivalRoster.coach]);
+ await Promise.all([...ids].filter(id=>!atlases[id]&&athleteUrls.has(id)).map(async id=>{
+  atlases[id]=await loadSprite(athleteUrls.get(id));
+ }));
+}
+
 export class View{
- constructor(host,players){this.host=host;this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x101010);this.camera=new THREE.PerspectiveCamera(38,1,.1,120);this.camera.position.set(-27,20,.01);this.camera.lookAt(0,0,0);this.cameraYaw=0;this.lastRender=performance.now();this.renderer=new THREE.WebGLRenderer({antialias:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(this.renderer.domElement);this.scene.add(new THREE.HemisphereLight(0xf5f3ef,0x574132,2));let light=new THREE.DirectionalLight(0xfff2df,2.3);light.position.set(-6,20,9);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.camera.left=-16;light.shadow.camera.right=16;light.shadow.camera.top=16;light.shadow.camera.bottom=-16;this.scene.add(light);this.buildCourt();this.tacticalOverlay=new TacticalOverlay(this.scene);this.stands=new Stands(this.scene);let loader=new THREE.TextureLoader();this.atlases={original:loader.load(originalAtlas)};for(const [path,url] of Object.entries(athleteSprites)){let id=path.split('/').pop().replace(/\.(png|webp)$/,'');if(id!=='jefferson')this.atlases[id]=loader.load(url)}
+ static async create(host,game){
+  const atlases={};
+  const [original,coachIdle,xandao,coachCheer,crest]=await Promise.all([
+   loadSprite(originalAtlas),loadSprite(coachSprite),loadSprite(xandaoSprite),
+   loadSprite(coachCelebration),loadTexture(crestUrl),loadLineup(game,atlases),
+  ]);
+  atlases.original=original;
+  return new View(host,game.players,{atlases,coachIdle,xandao,coachCheer,crest});
+ }
+
+ prepareMatch(game){return loadLineup(game,this.atlases)}
+
+ constructor(host,players,{atlases,coachIdle,xandao,coachCheer,crest}){
+  this.host=host;
+  this.scene=new THREE.Scene();
+  this.scene.background=new THREE.Color(0x101010);
+  this.camera=new THREE.PerspectiveCamera(38,1,.1,120);
+  this.camera.position.set(-27,20,.01);
+  this.camera.lookAt(0,0,0);
+  this.cameraYaw=0;
+  this.lastRender=performance.now();
+  this.renderer=new THREE.WebGLRenderer({antialias:true});
+  this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  this.renderer.shadowMap.enabled=true;
+  this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  host.appendChild(this.renderer.domElement);
+  this.scene.add(new THREE.HemisphereLight(0xf5f3ef,0x574132,2));
+  const light=new THREE.DirectionalLight(0xfff2df,2.3);
+  light.position.set(-6,20,9);
+  light.castShadow=true;
+  light.shadow.mapSize.set(1024,1024);
+  Object.assign(light.shadow.camera,{left:-16,right:16,top:16,bottom:-16});
+  this.scene.add(light);
+  this.buildCourt();
+  this.tacticalOverlay=new TacticalOverlay(this.scene);
+  this.stands=new Stands(this.scene,crest);
+  this.atlases=atlases;
   this.uniforms=new Map();
   this.rivalCoachFrames=new Map();
-  this.coachIdle=this.loadSprite(loader,coachSprite);
-  this.xandao=this.loadSprite(loader,xandaoSprite);
-  this.coachCheer=this.loadSprite(loader,coachCelebration);
+  this.coachIdle=coachIdle;
+  this.xandao=xandao;
+  this.coachCheer=coachCheer;
   this.coaches=[0,1].map(side=>this.makeCoach(side));
-  addRefereeStand(this.scene,(...args)=>this.box(...args));for(const texture of Object.values(this.atlases)){texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.colorSpace=THREE.SRGBColorSpace}this.playerMeshes=players.map(p=>this.makePlayer(p));let bt=makeBallTexture();let ball=new THREE.Sprite(new THREE.SpriteMaterial({map:bt,transparent:true,depthWrite:false}));ball.scale.set(.52,.52,1);this.scene.add(ball);this.ball=ball;this.powerEffects=new PowerEffects(this.scene,this.atlases.original);this.createWarmupArt();this.ballShadow=this.shadow(.3);this.createImpact();this.createCometTrail();this.createSetIndicator();this.aim=new THREE.Mesh(new THREE.RingGeometry(.3,.38,32),new THREE.MeshBasicMaterial({color:0xfff4e7,side:THREE.DoubleSide,transparent:true,opacity:.8}));this.aim.rotation.x=-Math.PI/2;this.aim.position.y=.035;this.scene.add(this.aim);this.line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xfff4e7,transparent:true,opacity:.55}));this.scene.add(this.line);this.ray=new THREE.Raycaster();this.plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);this.resize();window.addEventListener('resize',()=>this.resize())}
+  addRefereeStand(this.scene,(...args)=>this.box(...args));
+  this.playerMeshes=players.map(p=>this.makePlayer(p));
+  this.ball=new THREE.Sprite(new THREE.SpriteMaterial({map:makeBallTexture(),transparent:true,depthWrite:false}));
+  this.ball.scale.set(.52,.52,1);
+  this.scene.add(this.ball);
+  this.powerEffects=new PowerEffects(this.scene,this.atlases.original);
+  this.createWarmupArt();
+  this.ballShadow=this.shadow(.3);
+  this.createImpact();
+  this.createCometTrail();
+  this.createSetIndicator();
+  this.aim=new THREE.Mesh(new THREE.RingGeometry(.3,.38,32),new THREE.MeshBasicMaterial({color:0xfff4e7,side:THREE.DoubleSide,transparent:true,opacity:.8}));
+  this.aim.rotation.x=-Math.PI/2;
+  this.aim.position.y=.035;
+  this.scene.add(this.aim);
+  this.line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xfff4e7,transparent:true,opacity:.55}));
+  this.scene.add(this.line);
+  this.ray=new THREE.Raycaster();
+  this.plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+  this.resize();
+  window.addEventListener('resize',()=>this.resize());
+ }
  createCometTrail(){let canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;let ctx=canvas.getContext('2d');let glow=ctx.createRadialGradient(32,32,1,32,32,30);glow.addColorStop(0,'rgba(255,255,230,1)');glow.addColorStop(.22,'rgba(255,215,82,.9)');glow.addColorStop(.55,'rgba(255,105,24,.48)');glow.addColorStop(1,'rgba(255,65,10,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,64,64);this.cometTexture=new THREE.CanvasTexture(canvas);this.trail=[];this.trailPoints=[];this.trailClock=0;for(let i=0;i<12;i++){let sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:this.cometTexture,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));sprite.visible=false;this.scene.add(sprite);this.trail.push(sprite)}}
  updateCometTrail(game,dt){
   const {ball,flight}=game;
@@ -55,13 +139,6 @@ export class View{
   this.setLabelCanvas=document.createElement('canvas');this.setLabelCanvas.width=256;this.setLabelCanvas.height=64;this.setLabelTexture=this.texture(this.setLabelCanvas);this.setLabel=new THREE.Sprite(new THREE.SpriteMaterial({map:this.setLabelTexture,transparent:true,depthWrite:false,depthTest:false}));this.setLabel.scale.set(2.6,.65,1);this.setLabel.renderOrder=15;this.setLabel.visible=false;this.scene.add(this.setLabel);this.setLabelText='';
  }
  updateSetIndicator(game){let target=game.setTarget,player=target&&game.players.find(p=>p.id===target.playerId);let visible=!!(target&&player&&game.ball.live);this.setArea.visible=visible;this.setLabel.visible=visible;if(!visible)return;this.setArea.position.set(target.x,.105,target.z);this.setLabel.position.set(player.x,player.y+1.95,player.z);let name=player===game.controlled&&!game.liberoOff?'PARA VOCÊ':(player.team===0?'':'RIVAL · ')+(game.playerName(player)??(player.role+' #'+(player.index+1))).toUpperCase();if(name!==this.setLabelText){this.setLabelText=name;let c=this.setLabelCanvas,x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.fillStyle='rgba(14,49,31,.92)';x.fillRect(0,5,256,52);x.fillStyle='#89ffab';x.font='bold 25px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(name,128,32,242);this.setLabelTexture.needsUpdate=true}} createImpact(){let c=document.createElement('canvas');c.width=48;c.height=48;let x=c.getContext('2d');x.fillStyle='#ff853a';x.fillRect(19,1,10,46);x.fillRect(1,19,46,10);x.fillRect(8,8,32,32);x.clearRect(8,8,8,8);x.clearRect(32,8,8,8);x.clearRect(8,32,8,8);x.clearRect(32,32,8,8);x.fillStyle='#ffe66b';x.fillRect(15,8,18,32);x.fillRect(8,15,32,18);x.fillStyle='#fffbed';x.fillRect(16,16,16,16);let t=this.texture(c);this.impactTexture=t;this.impact=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,depthTest:false}));this.impact.visible=false;this.impact.renderOrder=20;this.impactTime=0;this.scene.add(this.impact)}
- loadSprite(loader,url){
-  const texture=loader.load(url);
-  texture.magFilter=THREE.NearestFilter;
-  texture.minFilter=THREE.NearestFilter;
-  texture.colorSpace=THREE.SRGBColorSpace;
-  return texture;
- }
  uniformTexture(athleteId,team,libero=false){
   const base=this.atlases[athleteId]||this.atlases.original;
   if(!base.image)return null;

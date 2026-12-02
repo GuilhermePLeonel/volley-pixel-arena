@@ -554,3 +554,54 @@ body:has(.menu.hidden) .top-right :is(.live-dot,.venue,.divider) {display:none}
 .athlete-portrait.is-closeup {outline:2px solid var(--accent);outline-offset:-2px}
 .menu-actions button {min-width:0}
 @media(max-width:430px){.menu-actions{gap:5px}.menu-actions button{padding-inline:8px;font-size:10px}}
+
+#app {isolation:isolate}
+#stage {visibility:hidden}
+#app.is-playing #stage {visibility:visible}
+#app.is-playing .menu-backdrop {display:none}
+.menu-backdrop {
+ position:fixed;
+ z-index:-1;
+ inset:0;
+ overflow:hidden;
+ pointer-events:none;
+ background:radial-gradient(ellipse at 76% 52%,#573224 0%,#201813 45%,#111 76%);
+}
+.menu-backdrop::before {
+ content:'';
+ position:absolute;
+ inset:0;
+ background:var(--rino-mark) 86% 51% / min(46vw,68dvh) auto no-repeat;
+ opacity:.4;
+}
+.menu-backdrop::after {
+ content:'';
+ position:absolute;
+ inset:0;
+ background:repeating-linear-gradient(132deg,transparent 0 34px,#ffba7311 35px 36px,transparent 37px 82px);
+ mask-image:linear-gradient(90deg,transparent 32%,#000 100%);
+}
+#matchLoader {
+ position:fixed;
+ inset:0;
+ width:100%;
+ height:100%;
+ max-width:none;
+ max-height:none;
+ margin:0;
+ padding:20px;
+ border:0;
+ background:radial-gradient(ellipse at 50% 45%,#302019,#101010 65%);
+ color:var(--text);
+}
+#matchLoader[open] {display:grid;place-items:center}
+.loading-panel {width:min(500px,100%);text-align:center}
+.loading-panel img {display:block;width:clamp(64px,15vmin,96px);height:auto;margin-inline:auto}
+.loading-panel h2 {margin:18px 0 20px;font-size:clamp(34px,6vmin,56px);line-height:1}
+.loading-panel progress {width:min(220px,72%);height:8px;vertical-align:top;accent-color:var(--accent)}
+.loading-panel .textbtn {margin-inline:auto}
+@media (max-width:700px) and (orientation:portrait){
+ .menu-backdrop {background:radial-gradient(ellipse at 78% 44%,#3d271d,#111 83%)}
+ .menu-backdrop::before {background-position:93% 58%;background-size:64vw auto;opacity:.18}
+ .menu-backdrop::after {mask-image:linear-gradient(90deg,transparent 10%,#000 100%)}
+}
