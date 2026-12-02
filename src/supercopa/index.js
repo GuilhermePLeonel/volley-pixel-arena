@@ -15,15 +15,46 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
  root.className='cup-mode hidden';
  root.setAttribute('aria-labelledby','cupTitle');
  root.innerHTML=`<div class="cup-content">
-  <header class="cup-header"><h1 id="cupTitle">SUPERCOPA</h1><button class="secondary cup-back" type="button">VOLTAR AO MENU</button></header>
+  <header class="cup-header">
+   <h1 id="cupTitle">SUPERCOPA</h1>
+   <div class="cup-header-actions">
+    <button class="secondary cup-back" type="button">VOLTAR AO MENU</button>
+    <button class="secondary cup-cancel" type="button">CANCELAR SUPERCOPA</button>
+   </div>
+  </header>
   <div class="cup-scene"></div>
  </div>`;
- host.append(root);
+ const cancellation=document.createElement('dialog');
+ cancellation.className='cup-cancel-dialog';
+ cancellation.setAttribute('aria-labelledby','cupCancelTitle');
+ cancellation.innerHTML=`<form method="dialog">
+  <h2 id="cupCancelTitle">Cancelar Supercopa?</h2>
+  <p>O progresso deste campeonato será apagado. Na próxima vez, você começa pela viagem de ônibus.</p>
+  <div class="cup-cancel-actions">
+   <button class="secondary" value="continue" autofocus>CONTINUAR</button>
+   <button class="primary" value="reset">CANCELAR E SAIR</button>
+  </div>
+ </form>`;
+ host.append(root,cancellation);
  const by=selector=>root.querySelector(selector);
  by('.cup-back').onclick=()=>{
   hide();
   returnToMenu();
  };
+ by('.cup-cancel').onclick=askCancel;
+
+ cancellation.addEventListener('close',()=>{
+  if(cancellation.returnValue!=='reset')return;
+  state=newTournament();
+  save();
+  returnToMenu();
+ });
+
+ function askCancel(){
+  if(cancellation.open)return;
+  cancellation.returnValue='';
+  cancellation.showModal();
+ }
 
  function save(){writeTournament(storage,state);}
 
@@ -53,7 +84,7 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
   const signal=changeScene(`<div class="cup-layout">
    <div class="cup-screen"><canvas width="${roadSize.width}" height="${roadSize.height}" tabindex="0" role="img" aria-label="Ônibus do Rino na estrada à noite"></canvas></div>
    <aside class="cup-panel"><h2>Subida da serra</h2>
-    <p>Desvie dos carros e firme a direção quando a torcida sacudir o ônibus.</p>
+    <p>Desvie dos carros e mantenha o ônibus na pista.</p>
     <p class="cup-keyboard">Use A e D ou as setas para dirigir.</p>
     <progress class="cup-progress" max="100" value="0" aria-label="Percurso até Vassouras"></progress>
     <div class="cup-readout"><span data-distance>0% do percurso</span><span data-hits>0 / 3 batidas</span></div>
@@ -68,6 +99,7 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
   const distance=by('[data-distance]'),hits=by('[data-hits]'),result=by('[data-drive-result]'),progress=by('progress');
   const action=by('.cup-action');
   runScene(signal,dt=>{
+   if(cancellation.open)return;
    drive(road,direction().x,dt);
    drawDrive(ctx,road);
    if(road.result&&!action.classList.contains('hidden'))return;
@@ -79,7 +111,7 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
    const hitLabel=road.hits+' / 3 batidas';
    if(hits.textContent!==hitLabel)hits.textContent=hitLabel;
    const message=road.result==='arrival'?'Chegada ao CIEP 297':road.result==='crash'?'Viagem interrompida':
-    road.recentHit>0?'Batida na estrada':Math.abs(road.bump)>.32?'Solavanco da torcida':'Faróis ligados';
+    road.recentHit>0?'Batida na estrada':'Faróis ligados';
    if(result.textContent!==message)result.textContent=message;
    if(road.result){
     action.textContent=road.result==='arrival'?'CHEGAR AO CIEP':'TENTAR DE NOVO';
@@ -168,6 +200,7 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
     {transform:'translateY(0)'}],{duration:390,easing:'ease-in-out'});
   }
   function tap(){
+   if(cancellation.open)return;
    if(duel.finished){
     state.partyPlayed=true;
     save();
@@ -185,6 +218,7 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
    tap();
   },{signal});
   runScene(signal,dt=>{
+   if(cancellation.open)return;
    const previousPlayer=Number(player.textContent),previousRival=Number(rival.textContent);
    updateDuel(duel,dt);
    const reading=meter(duel);
@@ -215,7 +249,7 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
  }
 
  return {
-  open,hide,
+  open,hide,askCancel,
   fixture:()=>state.phase==='map'&&nextStop(state)!==partyStop?tournament[state.round]:null,
   record(won){state=matchOutcome(state,won);save();},
  };

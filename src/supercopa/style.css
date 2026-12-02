@@ -11,6 +11,19 @@
 .cup-header {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
 .cup-header h1 {font-size:clamp(42px,8vw,86px);line-height:.92;color:var(--accent);margin:5px 0}
 .cup-header button {padding:10px 12px;white-space:nowrap}
+.cup-header-actions {display:flex;justify-content:flex-end;gap:8px}
+.cup-cancel {border-color:#c26a51;color:#ffbea9}
+.cup-cancel-dialog {
+ width:min(440px,calc(100% - 32px));
+ padding:24px;
+ border:1px solid #ad7155;
+ background:#221b1b;
+ color:var(--text);
+}
+.cup-cancel-dialog::backdrop {background:#08070bd4}
+.cup-cancel-dialog h2 {font-size:clamp(32px,8vw,44px);line-height:1;margin:0 0 12px}
+.cup-cancel-dialog p {margin:0 0 20px;color:var(--muted);line-height:1.45}
+.cup-cancel-actions {display:flex;flex-wrap:wrap;gap:8px}
 .cup-layout {display:grid;grid-template-columns:minmax(0,2.4fr) minmax(210px,1fr);align-items:start;gap:20px}
 .cup-screen {position:relative;background:#141716;border:1px solid #8d6a48;overflow:hidden}
 .cup-screen canvas,.cup-party-scene img {display:block;width:100%;height:auto;image-rendering:pixelated}
@@ -78,6 +91,10 @@
  .cup-panel p,.cup-panel h2 {margin-bottom:7px}
  .cup-itinerary {display:grid;grid-template-columns:repeat(2,1fr);margin-block:5px;font-size:11px}
  .cup-stick {margin-block:6px}
+}
+@media(max-width:500px){
+ .cup-header h1 {font-size:clamp(30px,9vw,44px)}
+ .cup-header-actions {flex-direction:column;gap:5px}
 }
 @media(max-height:530px) and (orientation:landscape){
  .cup-mode {padding-block:10px}

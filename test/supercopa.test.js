@@ -36,12 +36,29 @@ test('ônibus parado bate, mas o jogador consegue completar a serra desviando',(
  assert.equal(stalled.hits,3);
  const bus=newDrive();
  const switches=[170,525,735,835,1050];
+ const rolls=[];
  for(let i=0;i<1900;i++){
   const chosen=switches.filter(distance=>bus.distance>=distance).length%2===0?.63:-.63;
+  const previousRoll=bus.bump;
   drive(bus,bus.steer<chosen-.03?1:bus.steer>chosen+.03?-1:0,1/60);
+  if(previousRoll===0&&bus.bump!==0)rolls.push(Math.sign(bus.bump));
  }
  assert.equal(bus.result,'arrival');
  assert.equal(driveProgress(bus),100);
+ assert.deepEqual(rolls,[1,-1]);
+});
+
+test('ônibus mantém sua faixa e volta a ficar reto quando o volante é solto',()=>{
+ const bus=newDrive();
+ for(let i=0;i<12;i++)drive(bus,1,1/60);
+ assert.ok(bus.steer>.3&&bus.tilt>0);
+ for(let i=0;i<6;i++)drive(bus,-1,1/60);
+ assert.ok(bus.steer<.3&&bus.tilt<0);
+ const lane=bus.steer;
+ while(bus.time<8.15)drive(bus,0,1/60);
+ assert.equal(bus.steer,lane);
+ assert.equal(bus.tilt,0);
+ assert.ok(bus.bump>.8);
 });
 
 test('vira-copo acelera após acertos, dá novas tentativas e encerra no terceiro copo',()=>{

@@ -6,21 +6,32 @@ const endDistance=1460;
 const roadWidth=70;
 const busHalfLength=28;
 const headlightReach=busHalfLength*5;
+const bumpTimes=[7.8,18.2];
+const bumpDuration=.62;
+const landscape={
+ lit:{shoulder:'#60533c',road:'#4b4845',edge:'#918779',stripe:'#d0ab66',bark:'#514135',leaves:'#2d4939',highlight:'#466449'},
+ // The unlit palette blends roughly 5% of the landscape's lit colors into #080a0d.
+ night:{shoulder:'#0c0e0f',road:'#0b0d10',edge:'#0f1012',stripe:'#121211',bark:'#0c0d0e',leaves:'#0a0d0f',highlight:'#0b0e10'},
+};
 const cars=[132,238,354,472,582,691,794,884,1000,1113,1210,1320]
  .map((distance,i)=>({id:i,distance,lane:[-.63,.63,0,.63,-.63,0,.63,-.63,0,.63,0,.63][i]}));
 const center=distance=>Math.sin(distance/88)*47+Math.sin(distance/45)*17;
 
 export function newDrive(){
- return {distance:0,steer:0,hits:0,recentHit:0,bump:0,time:0,touched:new Set(),result:null};
+ return {distance:0,steer:0,tilt:0,hits:0,recentHit:0,bump:0,time:0,touched:new Set(),result:null};
 }
 
 export function drive(state,input,dt){
  if(state.result)return;
  state.time+=dt;
- const beat=state.time%6.4;
- state.bump=beat>5.82?.8*Math.sin((beat-5.82)*35)*(6.4-beat)/.58:0;
- const sign=Math.floor(state.time/6.4)%2===0?1:-1;
- state.steer=clamp(state.steer+(input*1.9+sign*state.bump*.55)*dt,-.83,.83);
+ const bump=bumpTimes.findIndex(time=>state.time>=time&&state.time<time+bumpDuration);
+ const phase=bump<0?0:(state.time-bumpTimes[bump])/bumpDuration;
+ state.bump=(bump===1?-1:1)*Math.sin(phase*Math.PI)**2;
+ const steer=clamp(state.steer+input*1.9*dt,-.83,.83);
+ const tilt=steer===state.steer?0:input*.42;
+ state.steer=steer;
+ state.tilt+=(tilt-state.tilt)*(1-Math.exp(-10*dt));
+ if(Math.abs(state.tilt)<.001)state.tilt=0;
  state.recentHit=Math.max(0,state.recentHit-dt);
  state.distance+=57*dt;
  for(const car of cars){
@@ -36,18 +47,17 @@ export function drive(state,input,dt){
 
 export const driveProgress=state=>Math.min(100,Math.floor(100*state.distance/endDistance));
 
-function camera(distance,steer,kick){
+function camera(distance,steer,tilt){
  const base=center(distance);
  const cameraX=base+steer*roadWidth*.73;
- const slope=(center(distance+23)-center(distance-23))/46;
  return {
-  turn:slope*.46,
+  turn:tilt,
   roadX:z=>center(distance+z)-cameraX,
   project(x,z,y=0){
    const forward=z+154;
    const down=110-y-z*.13;
    const scale=337/(forward*.92+down*.39);
-   return [240+x*scale,177+kick+(down*.92-forward*.39)*scale];
+   return [240+x*scale,177+(down*.92-forward*.39)*scale];
   },
  };
 }
@@ -59,37 +69,40 @@ function segment(ctx,color,project,roadX,lo,hi,from,to){
  ]);
 }
 
-function drawRoad(ctx,view,distance){
+function drawRoad(ctx,view,distance,lit){
  const {project,roadX}=view;
- for(let z=158;z>busHalfLength-8;z-=6){
+ const colors=lit?landscape.lit:landscape.night;
+ const start=lit?158:298,end=lit?busHalfLength-8:-50;
+ for(let z=start;z>end;z-=6){
   const near=z-6;
-  segment(ctx,'#60533c',project,roadX,-78,78,near,z);
-  segment(ctx,'#4b4845',project,roadX,-roadWidth,roadWidth,near,z);
+  segment(ctx,colors.shoulder,project,roadX,-78,78,near,z);
+  segment(ctx,colors.road,project,roadX,-roadWidth,roadWidth,near,z);
   for(const edge of [-roadWidth+4,roadWidth-5]){
-   segment(ctx,'#918779',project,roadX,edge,edge+1.25,near,z);
+   segment(ctx,colors.edge,project,roadX,edge,edge+1.25,near,z);
   }
   if(Math.floor((distance+near)/19)%2===0){
-   segment(ctx,'#d0ab66',project,roadX,-1.1,1.1,near,z);
+   segment(ctx,colors.stripe,project,roadX,-1.1,1.1,near,z);
   }
  }
 }
 
-function drawTree(ctx,project,x,z,height,side){
+function drawTree(ctx,project,x,z,height,side,colors){
  const p=(dx,y)=>project(x+dx,z,y);
- polygon(ctx,'#514135',[p(-3,0),p(3,0),p(1,18),p(-2,18)]);
- polygon(ctx,'#2d4939',[p(-14,9),p(-20,20),p(-14,height-8),p(-7,height),
+ polygon(ctx,colors.bark,[p(-3,0),p(3,0),p(1,18),p(-2,18)]);
+ polygon(ctx,colors.leaves,[p(-14,9),p(-20,20),p(-14,height-8),p(-7,height),
   p(8,height+3),p(16,height-7),p(19,height-20),p(12,8)]);
- polygon(ctx,'#466449',[p(-13*side,15),p(-15*side,height-13),p(-4*side,height),
+ polygon(ctx,colors.highlight,[p(-13*side,15),p(-15*side,height-13),p(-4*side,height),
   p(5*side,height+1),p(10*side,height-9),p(4*side,height-20),p(-2*side,16)]);
 }
 
-function drawForest(ctx,{project,roadX},distance){
- const first=Math.floor((distance+175)/21)*21;
- for(let mark=first;mark>=distance+12;mark-=21){
+function drawForest(ctx,{project,roadX},distance,lit){
+ const colors=lit?landscape.lit:landscape.night;
+ const first=Math.floor((distance+(lit?175:250))/21)*21;
+ for(let mark=first;mark>=distance+(lit?12:-42);mark-=21){
   const z=mark-distance,variation=Math.abs(mark*17)%19;
   for(const side of [-1,1]){
    const x=roadX(z)+side*(roadWidth+15+variation);
-   drawTree(ctx,project,x,z,30+variation,side);
+   drawTree(ctx,project,x,z,30+variation,side,colors);
   }
  }
 }
@@ -153,21 +166,32 @@ function carLights(ctx,{project,roadX},car,z){
  }
 }
 
-function drawBus(ctx,view,busX,recentHit){
+function drawBus(ctx,view,busX,recentHit,bump){
  const {project,turn}=view;
- const p=(x,z,y)=>project(busX+x+z*turn,z,y);
+ const pivot=bump<0?17:-17;
+ const roll=bump*.36;
+ const sine=Math.sin(roll),cosine=Math.cos(roll);
+ const p=(x,z,y)=>{
+  const width=x-pivot;
+  return project(busX+pivot+width*cosine-y*sine+z*turn,z,width*sine+y*cosine);
+ };
  const rear=(x,y)=>p(x,-busHalfLength,y);
  const front=(x,y)=>p(x,busHalfLength,y);
- const flash=recentHit>0&&Math.floor(recentHit*10)%2;
- polygon(ctx,'#0d1419',[rear(-21,2),rear(21,2),front(20,2),front(-20,2)]);
+ const hit=recentHit>0;
+ const ground=(x,z)=>project(busX+x+z*turn,z);
+ polygon(ctx,'#0d1419',[ground(-21,-busHalfLength),ground(21,-busHalfLength),
+  ground(20,busHalfLength),ground(-20,busHalfLength)]);
+ for(const x of [-17,17]){
+  polygon(ctx,'#20232a',[rear(x-4,0),rear(x+4,0),rear(x+4,8),rear(x-4,8)]);
+ }
  const side=turn>=0?1:-1;
  polygon(ctx,'#352b2c',[rear(side*19,5),front(side*19,5),front(side*19,35),rear(side*19,35)]);
  polygon(ctx,'#683b2d',[rear(side*19,19),front(side*19,19),front(side*19,23),rear(side*19,23)]);
- polygon(ctx,flash?'#b86537':'#825032',[rear(-19,35),rear(19,35),front(19,35),front(-19,35)]);
+ polygon(ctx,hit?'#b86537':'#825032',[rear(-19,35),rear(19,35),front(19,35),front(-19,35)]);
  polygon(ctx,'#bc8254',[rear(-16,35.7),rear(16,35.7),front(16,35.7),front(-16,35.7)]);
  polygon(ctx,'#6a5244',[p(-9,-7,36),p(9,-7,36),p(9,6,36),p(-9,6,36)]);
  polygon(ctx,'#987256',[p(-7,-5,36.2),p(7,-5,36.2),p(7,4,36.2),p(-7,4,36.2)]);
- polygon(ctx,flash?'#9a5735':'#5f3128',[rear(-19,5),rear(19,5),rear(19,35),rear(-19,35)]);
+ polygon(ctx,hit?'#9a5735':'#5f3128',[rear(-19,5),rear(19,5),rear(19,35),rear(-19,35)]);
  polygon(ctx,'#1b232a',[rear(-15,18),rear(15,18),rear(15,30),rear(-15,30)]);
  polygon(ctx,'#384048',[rear(-14,27),rear(13,27),rear(13,29),rear(-14,29)]);
  polygon(ctx,'#ad6a3c',[rear(-18,12),rear(18,12),rear(18,16),rear(-18,16)]);
@@ -178,27 +202,29 @@ function drawBus(ctx,view,busX,recentHit){
 }
 
 export function drawDrive(ctx,state){
- const {distance,steer,bump,recentHit}=state;
- const view=camera(distance,steer,state.result?0:bump*3);
+ const {distance,steer,tilt,bump,recentHit}=state;
+ const view=camera(distance,steer,tilt);
  const busX=steer*roadWidth*.27;
  const litPosts=posts(distance);
  const traffic=cars.map(car=>({car,z:car.distance-distance})).filter(({z})=>z>-20&&z<490);
  const beams=[headlight(view,busX,-1),headlight(view,busX,1)];
  fill(ctx,'#080a0d',0,0,roadSize.width,roadSize.height);
+ drawRoad(ctx,view,distance,false);
+ drawForest(ctx,view,distance,false);
  ctx.save();
  ctx.beginPath();
  for(const beam of beams)appendOutline(ctx,beam);
  ctx.clip();
  fill(ctx,'#2b352b',0,0,roadSize.width,roadSize.height);
- drawRoad(ctx,view,distance);
+ drawRoad(ctx,view,distance,true);
  for(const side of [-1,1]){
   polygon(ctx,'#e7bf7720',headlight(view,busX,side,true));
  }
- drawForest(ctx,view,distance);
+ drawForest(ctx,view,distance,true);
  litPosts.forEach(item=>lampFrame(ctx,view,item));
  for(const {car,z} of [...traffic].reverse())drawCar(ctx,view,car,z);
  ctx.restore();
  for(const item of litPosts)lampLight(ctx,view,item);
  for(const {car,z} of traffic)carLights(ctx,view,car,z);
- drawBus(ctx,view,busX,recentHit);
+ drawBus(ctx,view,busX,recentHit,state.result?0:bump);
 }

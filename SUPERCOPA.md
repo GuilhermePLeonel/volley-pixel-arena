@@ -4,10 +4,12 @@ Campeonato de vôlei em Vassouras com quatro quadras e três atividades em pixel
 
 ## Percurso
 
-1. O ônibus do Rino sobe a serra à noite. A pista é sinuosa e cercada de árvores. O farol ilumina cerca de dois comprimentos de ônibus à frente. Lanternas dos carros e postes dão pistas fracas além dessa distância. O jogador desvia do trânsito e corrige os solavancos da torcida adulta cantando e bebendo.
+1. O ônibus do Rino sobe a serra à noite, com a câmera acima e atrás dele. Os dois fachos se encontram e iluminam cerca de dois comprimentos de ônibus à frente. Fora deles, há luz ambiente fraca e os pontos de luz dos carros e postes. O jogador inclina o veículo ao desviar e, em dois momentos da viagem, a torcida faz o ônibus se apoiar brevemente sobre duas rodas.
 2. O time chega ao alojamento no CIEP, que também abriga a primeira quadra. O mapa é uma cidade retangular, pequena, vista de cima, com movimento livre em oito direções. A arte é original, inspirada nos RPGs de 16 bits. Palmeiras, igrejas e escolas ajudam a identificar os quarteirões.
 3. As partidas seguem a ordem **Quadra do CIEP → Thiago Costa → Sombrinha → Arena Sombrão**. Thiago Costa fica a um quarteirão do CIEP. Sombrinha e Arena Sombrão ficam lado a lado. Entre os demais pontos há um trajeto curto a pé.
 4. Na festa, o jogador disputa o vira-copo contra outro competidor adulto. Há uma multidão com copos, cordões de lâmpadas e um brinquedo de parque em forma de barca ao longe. Na barra vertical, o jogador acerta quando o marcador branco coincide com a faixa verde. A disputa termina quando um competidor completa três copos. O marcador acelera após cada acerto.
+
+**Cancelar Supercopa** pede confirmação, reinicia o progresso do campeonato e volta ao menu. Ao reabrir a Supercopa, o jogador começa pela subida da serra.
 
 ## Referências dos ginásios
 

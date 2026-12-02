@@ -64,13 +64,13 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
    </div>
   </div>
  </div>
-</div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Toque no botão maior para bater ou arraste nele para ajustar a mira antes de soltar. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Mire no chão com o mouse e clique com o botão esquerdo para tocar.</p><p>No chão, o toque para o outro lado sai como largada. No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O contorno dourado indica o ápice. Para a cortada especial, corra antes de pular e acerte no ápice. No saque, o brilho indica a janela de força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
+</div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupPause" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Toque no botão maior para bater ou arraste nele para ajustar a mira antes de soltar. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Mire no chão com o mouse e clique com o botão esquerdo para tocar.</p><p>No chão, o toque para o outro lado sai como largada. No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O contorno dourado indica o ápice. Para a cortada especial, corra antes de pular e acerte no ápice. No saque, o brilho indica a janela de força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
 <aside id="superCutIn" class="super-cut-in hidden" aria-label="Cortada especial">
  <div class="super-panel"><div id="superPortrait" class="super-portrait" role="img"></div><strong>ATAQUE ESPECIAL</strong></div>
 </aside>
 <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div>
  <h2 id="resultTitle"></h2><div id="resultContent"></div>
- <div class="result-actions"><button id="resultNext" class="primary"></button><button id="resultBack" class="textbtn">VOLTAR AO MENU</button></div>
+ <div class="result-actions"><button id="resultNext" class="primary"></button><button id="resultBack" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupResult" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div>
 </div></div>
 <div class="menu-backdrop" style="--rino-mark:url('${rinoIcon}')" aria-hidden="true"></div>
 <dialog id="matchLoader" aria-labelledby="loadTitle">
@@ -129,6 +129,7 @@ function showResult(title,content,label,next){
  nextButton.textContent=label;
  nextButton.onclick=next;
  nextButton.classList.toggle('hidden',!next);
+ $('cancelCupResult').classList.toggle('hidden',!active||mode!=='supercopa');
  $('result').classList.remove('hidden');
  (next?nextButton:$('resultBack')).focus({preventScroll:true});
 }
@@ -295,6 +296,7 @@ async function start(nextMode){
   if(fixture)cup.hide();
   $('matchVenue').textContent=fixture?'SUPERCOPA · '+fixture.name:'';
   $('matchVenue').classList.toggle('hidden',!fixture);
+  $('cancelCupPause').classList.toggle('hidden',!fixture);
   showMatchTeams(game.teams);
   tactics.sync();
   app.classList.add('is-playing');
@@ -325,6 +327,7 @@ $('play').onclick=()=>start('match');
 $('train').onclick=()=>start('training');
 $('career').onclick=()=>start('career');
 $('supercopa').onclick=openSupercopa;
+$('cancelCupPause').onclick=$('cancelCupResult').onclick=()=>cup?.askCancel();
 $('resume').onclick=()=>{game.paused=false;$('pause').classList.add('hidden')};
 $('restart').onclick=$('playAgain').onclick=()=>start(mode);
 $('matchLoader').addEventListener('cancel',event=>event.preventDefault());
@@ -400,7 +403,7 @@ function moveAim(x,y,dt){
 const touch=installTouchControls({stick:$('joystick'),knob:$('joystickKnob'),attack:$('attackTouch'),
  aimKnob:$('aimKnob'),jump:$('jumpTouch'),pause:$('pauseTouch'),canPlay,
  move:(x,y)=>{if(game)game.touchMove={x,y}},aim:moveAim,beginAim,endAim,cancelAim,onJump:()=>game.special(),onPause:togglePause});
-window.addEventListener('keydown',e=>{if(!active||$('matchLoader').open)return;let k=e.key.toLowerCase();game.keys[k]=true;const interactive=e.target instanceof Element&&e.target.closest('button,select,input');if(k==='escape'||(k===' '&&!interactive))e.preventDefault();if(e.repeat)return;if(k===' '&&canPlay()&&!interactive)game.special();if(k==='escape'){touch.reset();togglePause()}});
+window.addEventListener('keydown',e=>{if(!active||document.querySelector('dialog[open]'))return;let k=e.key.toLowerCase();game.keys[k]=true;const interactive=e.target instanceof Element&&e.target.closest('button,select,input');if(k==='escape'||(k===' '&&!interactive))e.preventDefault();if(e.repeat)return;if(k===' '&&canPlay()&&!interactive)game.special();if(k==='escape'){touch.reset();togglePause()}});
 window.addEventListener('keyup',e=>{if(game)game.keys[e.key.toLowerCase()]=false});
 function resetInput(){if(game)game.keys={};touch.reset()}
 window.addEventListener('blur',resetInput);
