@@ -355,7 +355,8 @@ async function openSupercopa(){
  try{
   if(!cup){
    const {createSupercopa}=await import('./supercopa/index.js');
-   cup=createSupercopa(app,{playMatch:()=>start('supercopa'),returnToMenu:showMenu});
+   cup=createSupercopa(app,{playMatch:()=>start('supercopa'),returnToMenu:showMenu,
+    getAthlete:()=>athleteById($('athlete').value)});
   }
   if(active||loading)return;
   $('menu').classList.add('hidden');

@@ -1,22 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {matchOutcome,nextStop,newTournament,readTournament,writeTournament} from '../src/supercopa/course.js';
+import {currentFixture,matchOutcome,nextStop,newTournament,partyOutcome,readTournament,writeTournament} from '../src/supercopa/course.js';
 import {drive,driveProgress,newDrive} from '../src/supercopa/bus.js';
 import {meter,newDuel,turnCup,updateDuel} from '../src/supercopa/party.js';
 import {walkTown} from '../src/supercopa/town.js';
 
-test('Supercopa preserva a ordem dos ginásios e libera a festa entre as partidas',()=>{
+test('Supercopa preserva a ordem dos ginásios e exige vencer o vira-copo para liberar a final',()=>{
  const fresh=newTournament();
  assert.equal(matchOutcome(fresh,true),fresh);
+ assert.equal(currentFixture(fresh),null);
  let state={...fresh,phase:'map'};
  assert.equal(nextStop(state).id,'ciep');
+ assert.equal(currentFixture(partyOutcome(state,'player')).id,'ciep');
  assert.equal(matchOutcome(state,false),state);
  state=matchOutcome(state,true);
  assert.equal(nextStop(state).id,'thiago-costa');
  state=matchOutcome(state,true);
+ assert.equal(nextStop(state).id,'sombrinha');
+ state=matchOutcome(state,true);
  assert.equal(nextStop(state).id,'festa');
+ assert.equal(currentFixture(state),null);
  assert.equal(matchOutcome(state,true),state);
- state=matchOutcome({...state,partyPlayed:true},true);
+ assert.equal(partyOutcome(state,'rival'),state);
+ state=partyOutcome(state,'player');
  assert.equal(nextStop(state).id,'arena-sombrao');
  state=matchOutcome(state,true);
  assert.equal(state.phase,'champion');
@@ -27,6 +33,10 @@ test('Supercopa preserva a ordem dos ginásios e libera a festa entre as partida
  writeTournament(storage,state);
  assert.deepEqual(readTournament(storage),state);
  assert.equal(entries.has('volley-rino-progress-v1'),false);
+ writeTournament(storage,{phase:'map',round:3,partyPlayed:true,position:fresh.position});
+ const legacy=readTournament(storage);
+ assert.equal(legacy.round,3);
+ assert.equal(currentFixture(legacy),null);
 });
 
 test('ônibus parado bate, mas o jogador consegue completar a serra desviando',()=>{
@@ -98,25 +108,36 @@ test('a viagem segue até o ônibus atravessar o arco de Vassouras',()=>{
 
 test('vira-copo acelera após acertos, dá novas tentativas e encerra no terceiro copo',()=>{
  const duel=newDuel();
+ assert.equal(duel.player.pose,'drink');
  assert.equal(turnCup(duel),false);
- updateDuel(duel,.4);
+ assert.equal(duel.player.pose,'air');
+ assert.equal(turnCup(duel),null);
+ updateDuel(duel,.3);
+ assert.equal(duel.player.pose,'fallen');
+ assert.equal(duel.player.score,0);
+ updateDuel(duel,.63);
  const rates=[];
  for(let cup=0;cup<3;cup++){
-  duel.phase=0;
+  duel.player.phase=0;
   updateDuel(duel,.1);
-  rates.push(duel.phase);
-  const {green}=meter(duel);
-  duel.phase=green;
+  rates.push(duel.player.phase);
+  const {green}=meter(duel.player);
+  duel.player.phase=green;
   assert.equal(turnCup(duel),true);
-  updateDuel(duel,.4);
+  assert.equal(duel.player.pose,'air');
+  assert.equal(duel.player.score,cup);
+  updateDuel(duel,.28);
+  assert.equal(duel.player.pose,'upright');
+  assert.equal(duel.player.score,cup+1);
+  updateDuel(duel,.63);
  }
  assert.ok(rates[0]<rates[1]&&rates[1]<rates[2]);
  assert.equal(duel.finished,'player');
  assert.equal(turnCup(duel),null);
  const idle=newDuel();
- for(let i=0;i<300;i++)updateDuel(idle,.1);
+ for(let i=0;i<600;i++)updateDuel(idle,.05);
  assert.equal(idle.finished,'rival');
- assert.equal(idle.rival,3);
+ assert.equal(idle.rival.score,3);
 });
 
 test('mapa aceita diagonais e impede atravessar o bloco do CIEP',()=>{

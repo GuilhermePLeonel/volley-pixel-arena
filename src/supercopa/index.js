@@ -1,12 +1,11 @@
 import './style.css';
-import partyArt from '../assets/supercopa/festa.webp';
-import {tournament,townSize,startPosition,newTournament,readTournament,writeTournament,nextStop,matchOutcome,partyStop} from './course.js';
+import {tournament,townSize,startPosition,newTournament,readTournament,writeTournament,nextStop,currentFixture,matchOutcome,partyStop,partyOutcome} from './course.js';
 import {runScene,movement,stickMarkup} from './scene.js';
 import {newDrive,drive,drawDrive,driveProgress,roadSize} from './bus.js';
 import {buildTown,drawTown,walkTown} from './town.js';
-import {newDuel,updateDuel,turnCup,meter} from './party.js';
+import {partyMarkup,playParty} from './party-view.js';
 
-export function createSupercopa(host,{playMatch,returnToMenu}){
+export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
  let storage;
  try{storage=window.localStorage;}catch{}
  let state=readTournament(storage);
@@ -128,6 +127,7 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
 
  function mountTown(){
   const stop=nextStop(state);
+  const fixture=currentFixture(state);
   const checkpoint=state.position;
   const signal=changeScene(`<div class="cup-layout">
    <div class="cup-screen"><canvas width="${townSize.width}" height="${townSize.height}" tabindex="0" role="img" aria-label="Mapa caminhável de Vassouras"></canvas></div>
@@ -136,103 +136,52 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
     <p class="cup-keyboard">Ande com WASD ou as setas. Pressione Enter na entrada.</p>
     <ol class="cup-itinerary">${tournament.map((venue,i)=>`<li${i===state.round?' aria-current="step"':''}>
      ${venue.name}${i<state.round?' <span aria-label="Vitória">✓</span>':''}</li>`).join('')}</ol>
+    <p class="cup-party-goal">${state.partyWon?'✓ Vira-copo vencido.':'Vença o vira-copo para liberar a final.'}</p>
     ${stickMarkup}
-    <button type="button" class="primary cup-action" disabled>${stop===partyStop?'ENTRAR NA FESTA':'JOGAR PARTIDA'}</button>
+    <button type="button" class="primary cup-action" data-match disabled>${fixture?'JOGAR PARTIDA':'FINAL BLOQUEADA'}</button>
+    <button type="button" class="secondary cup-duel-replay" data-party disabled>ENTRAR NA FESTA</button>
    </aside>
   </div>`);
-  const action=by('.cup-action'), ctx=by('canvas').getContext('2d'), art=buildTown();
+  const match=by('[data-match]'), party=by('[data-party]'), ctx=by('canvas').getContext('2d'), art=buildTown();
   ctx.canvas.focus({preventScroll:true});
   window.addEventListener('pagehide',save,{signal});
   const direction=movement(by('.cup-stick'),signal);
   let time=0;
-  function enter(){
+  function enter(destination,action){
    if(action.disabled||document.querySelector('dialog[open]'))return;
-   state.position={...stop.door};
+   state.position={...destination.door};
    save();
-   if(stop===partyStop)mountParty();
+   if(destination===partyStop)mountParty();
    else playMatch();
   }
-  action.onclick=enter;
+  match.onclick=()=>enter(fixture,match);
+  party.onclick=()=>enter(partyStop,party);
   window.addEventListener('keydown',event=>{
-   if(event.key!=='Enter'||event.repeat||event.target instanceof HTMLButtonElement||action.disabled)return;
+   if(event.key!=='Enter'||event.repeat||event.target instanceof HTMLButtonElement)return;
+   const nearby=party.disabled?match:party;
+   if(nearby.disabled)return;
    event.preventDefault();
-   enter();
+   nearby.click();
   },{signal});
   runScene(signal,dt=>{
    const v=direction();
    if(!document.querySelector('dialog[open]'))state.position=walkTown(state.position,v,dt);
    time+=dt;
    drawTown(ctx,art,state.position,time,v,stop);
-   action.disabled=Math.hypot(state.position.x-stop.door.x,state.position.y-stop.door.y)>20;
+   const closeTo=destination=>Math.hypot(state.position.x-destination.door.x,state.position.y-destination.door.y)<=20;
+   match.disabled=!fixture||!closeTo(fixture);
+   party.disabled=!closeTo(partyStop);
   });
   drawTown(ctx,art,checkpoint,0,{x:0,y:0},stop);
  }
 
  function mountParty(){
-  const signal=changeScene(`<div class="cup-layout cup-party">
-   <div class="cup-screen cup-party-scene">
-    <img src="${partyArt}" alt="Festa das atléticas com cordões de lâmpadas, torcedores adultos e a barca do parque">
-    <div class="cup-glass" data-drink="player" aria-hidden="true"></div>
-    <div class="cup-glass" data-drink="rival" aria-hidden="true"></div>
-    <div class="cup-reaction-meter" aria-label="Barra vertical de tempo do vira-copo">
-     <div data-green></div><div data-white></div>
-    </div>
-   </div>
-   <aside class="cup-panel"><h2>Vira-copo</h2>
-    <p>Toque quando o marcador branco entrar na faixa verde. Vence quem virar três copos primeiro.</p>
-    <div class="cup-duel-score"><div>VOCÊ <strong data-player>0</strong></div><div>RIVAL <strong data-rival>0</strong></div></div>
-    <p data-duel-note role="status">Primeiro copo</p>
-    <button type="button" class="primary cup-action">VIRAR COPO</button>
-    <button type="button" class="secondary cup-duel-replay hidden">JOGAR DE NOVO</button>
-   </aside>
-  </div>`);
-  const duel=newDuel(), action=by('.cup-action'), again=by('.cup-duel-replay');
-  action.focus({preventScroll:true});
-  const white=by('[data-white]'),green=by('[data-green]'),note=by('[data-duel-note]');
-  const player=by('[data-player]'),rival=by('[data-rival]');
-  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
-  let finished=false;
-  function tiltCup(side){
-   if(reducedMotion.matches)return;
-   const glass=by(`[data-drink="${side}"]`);
-   glass.animate([{transform:'translateY(0)'},
-    {transform:`translateY(-135%) rotate(${side==='player'?-120:120}deg)`},
-    {transform:'translateY(0)'}],{duration:390,easing:'ease-in-out'});
-  }
-  function tap(){
-   if(cancellation.open)return;
-   if(duel.finished){
-    state.partyPlayed=true;
+  const signal=changeScene(partyMarkup);
+  playParty(by('.cup-scene'),{athlete:getAthlete(),signal,paused:()=>cancellation.open,
+   onExit:mountTown,replay:mountParty,onWin:()=>{
+    state=partyOutcome(state,'player');
     save();
-    mountTown();
-    return;
-   }
-   const result=turnCup(duel);
-   if(result!==null)note.textContent=result?(duel.player===3?'Terceiro copo virado!':'Copo virado! O marcador acelerou.'):'Fora da faixa verde. Tente de novo.';
-  }
-  action.onclick=tap;
-  again.onclick=mountParty;
-  window.addEventListener('keydown',event=>{
-   if(event.code!=='Space'||event.repeat||event.target instanceof HTMLButtonElement)return;
-   event.preventDefault();
-   tap();
-  },{signal});
-  runScene(signal,dt=>{
-   if(cancellation.open)return;
-   const previousPlayer=Number(player.textContent),previousRival=Number(rival.textContent);
-   updateDuel(duel,dt);
-   const reading=meter(duel);
-   white.style.top=reading.white*100+'%';
-   green.style.top=reading.green*100+'%';
-   green.style.height=reading.width*100+'%';
-   if(previousPlayer!==duel.player){player.textContent=duel.player;tiltCup('player');}
-   if(previousRival!==duel.rival){rival.textContent=duel.rival;tiltCup('rival');}
-   if(duel.finished&&!finished){
-    finished=true;
-    note.textContent=duel.finished==='player'?'Você venceu o vira-copo!':'O rival virou três copos primeiro.';
-    action.textContent='VOLTAR A VASSOURAS';
-    again.classList.remove('hidden');
-   }
+   },
   });
  }
 
@@ -250,7 +199,7 @@ export function createSupercopa(host,{playMatch,returnToMenu}){
 
  return {
   open,hide,askCancel,
-  fixture:()=>state.phase==='map'&&nextStop(state)!==partyStop?tournament[state.round]:null,
+  fixture:()=>currentFixture(state),
   record(won){state=matchOutcome(state,won);save();},
  };
 }

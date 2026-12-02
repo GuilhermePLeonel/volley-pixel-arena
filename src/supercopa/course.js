@@ -20,23 +20,31 @@ export function readTournament(storage){
   const position=Number.isFinite(x)&&Number.isFinite(y)&&x>0&&x<townSize.width&&y>0&&y<townSize.height?
    {x,y}:{...startPosition};
   return {phase:round===tournament.length?'champion':saved.phase==='bus'?'bus':'map',
-   round,position,partyPlayed:saved.partyPlayed===true};
+   round,position,partyWon:saved.partyWon===true};
  }catch{return newTournament();}
 }
 
-export const newTournament=()=>({phase:'bus',round:0,position:{...startPosition},partyPlayed:false});
+export const newTournament=()=>({phase:'bus',round:0,position:{...startPosition},partyWon:false});
 
 export function writeTournament(storage,state){
  try{storage.setItem(saveKey,JSON.stringify(state));}catch{}
 }
 
 export function nextStop(state){
- return state.round===2&&!state.partyPlayed?partyStop:tournament[state.round];
+ return state.round===tournament.length-1&&!state.partyWon?partyStop:tournament[state.round];
+}
+
+export function currentFixture(state){
+ const stop=nextStop(state);
+ return state.phase==='map'&&stop!==partyStop?stop??null:null;
+}
+
+export function partyOutcome(state,winner){
+ return winner==='player'&&!state.partyWon?{...state,partyWon:true}:state;
 }
 
 export function matchOutcome(state,won){
- const fixture=tournament[state.round];
- if(!won||state.phase!=='map'||!fixture||nextStop(state)!==fixture)return state;
+ if(!won||!currentFixture(state))return state;
  const round=state.round+1;
  return {...state,round,phase:round===tournament.length?'champion':'map'};
 }

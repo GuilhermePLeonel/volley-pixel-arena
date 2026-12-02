@@ -1,35 +1,64 @@
 const targets=[.34,.66,.44];
 const speeds=[.85,1.35,2.05];
 const windows=[.18,.15,.13];
+const airTime=.27;
+const landingTime=.62;
+
+function contestant(){
+ return {score:0,phase:0,pose:'drink',remaining:0,wait:0,hit:false};
+}
 
 export function newDuel(){
- return {player:0,rival:0,phase:0,timer:0,rivalTurns:0,finished:null,cooldown:0};
+ return {player:contestant(),rival:contestant(),rivalTurns:0,finished:null};
 }
 
-export function meter(duel){
- const cup=Math.min(duel.player,2);
- return {white:1-Math.abs(1-duel.phase),green:targets[cup],width:windows[cup]};
+export function meter(player){
+ const cup=Math.min(player.score,2);
+ return {white:1-Math.abs(1-player.phase),green:targets[cup],width:windows[cup]};
 }
 
-export function updateDuel(duel,dt){
- if(duel.finished)return;
- duel.cooldown=Math.max(0,duel.cooldown-dt);
- duel.phase=(duel.phase+dt*speeds[duel.player])%2;
- duel.timer+=dt;
- if(duel.timer>=2.9+duel.rival*.32){
-  duel.timer=0;
-  if(duel.rivalTurns++%2===0)duel.rival++;
-  if(duel.rival===3)duel.finished='rival';
+function inTarget(player){
+ const {white,green,width}=meter(player);
+ return Math.abs(white-green)<=width/2+.015;
+}
+
+function advance(duel,side,dt){
+ const player=duel[side];
+ if(duel.finished&&player.pose!=='air')return;
+ if(player.pose==='drink'){
+  player.phase=(player.phase+dt*speeds[player.score])%2;
+  player.wait+=dt;
+  return;
+ }
+ player.remaining-=dt;
+ if(player.remaining>0)return;
+ if(player.pose==='air'){
+  player.pose=player.hit?'upright':'fallen';
+  player.remaining=landingTime;
+  if(player.hit&&!duel.finished&&++player.score===3)duel.finished=side;
+ }else{
+  player.pose='drink';
+  player.phase=.04;
+  player.wait=0;
  }
 }
 
-export function turnCup(duel){
- if(duel.cooldown>0||duel.finished)return null;
- duel.cooldown=.36;
- const {white,green,width}=meter(duel);
- if(Math.abs(white-green)>width/2+.015)return false;
- duel.player++;
- if(duel.player===3)duel.finished='player';
- else duel.phase=.04;
- return true;
+export function updateDuel(duel,dt){
+ advance(duel,'player',dt);
+ advance(duel,'rival',dt);
+ const rival=duel.rival;
+ const success=duel.rivalTurns%2===0;
+ if(!duel.finished&&rival.pose==='drink'&&rival.wait>=2.65+rival.score*.3&&inTarget(rival)===success){
+  turnCup(duel,'rival');
+  duel.rivalTurns++;
+ }
+}
+
+export function turnCup(duel,side='player'){
+ const player=duel[side];
+ if(duel.finished||player.pose!=='drink')return null;
+ player.hit=inTarget(player);
+ player.pose='air';
+ player.remaining=airTime;
+ return player.hit;
 }
