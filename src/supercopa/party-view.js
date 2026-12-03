@@ -58,7 +58,7 @@ export function playParty(root,{athlete,signal,paused,onExit,onWin,replay}){
    actor.target.style.top=reading.green*100+'%';
    actor.target.style.height=reading.width*100+'%';
    if(force||actor.card.dataset.pose!==player.pose){
-    if(sprites)drawContestant(actor.canvas,athlete,sprites,player.pose,actor.side==='rival');
+    if(sprites)drawContestant(actor.canvas,sprites[actor.side],player.pose);
     actor.card.dataset.pose=player.pose;
     actor.score.textContent=player.score+' / 3';
     actor.feedback.textContent=feedback[player.pose];
@@ -82,7 +82,7 @@ export function playParty(root,{athlete,signal,paused,onExit,onWin,replay}){
  },{signal});
 
  render(true);
- loadPartySprites().then(images=>{
+ loadPartySprites(athlete).then(images=>{
   if(signal.aborted)return;
   sprites=images;
   action.disabled=false;

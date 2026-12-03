@@ -61,7 +61,7 @@
  clip-path:polygon(34.3% 76.6%,64.3% 76.6%,67.6% 82.5%,67.6% 85.2%,31.3% 85.2%,31.3% 82.5%);
 }
 .cup-contestant {
- --actor-x:41.4%;
+ --actor-x:40%;
  --caption-x:37.3%;
  --meter-x:25%;
  --cup-x:44%;
@@ -78,6 +78,8 @@
  width:35%;
  transform:translateX(-50%);
 }
+.cup-contestant[data-side="rival"] .cup-contestant-sprite {width:34%}
+.cup-contestant[data-side="rival"]:not([data-pose="air"]) .cup-contestant-sprite {z-index:0}
 .cup-table-cup {
  display:none;
  position:absolute;
