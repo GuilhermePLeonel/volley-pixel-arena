@@ -10,6 +10,7 @@
 .cup-content {width:min(1080px,100%);margin-inline:auto}
 .cup-header {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
 .cup-header h1 {font-size:clamp(42px,8vw,86px);line-height:.92;color:var(--accent);margin:5px 0}
+.cup-header .cup-custom-title {font-size:clamp(29px,5.8vw,66px);line-height:.98}
 .cup-header button {padding:10px 12px;white-space:nowrap}
 .cup-header-actions {display:flex;justify-content:flex-end;gap:8px}
 .cup-cancel {border-color:#c26a51;color:#ffbea9}
@@ -147,6 +148,42 @@
 .cup-duel-replay {width:100%;margin-top:8px;padding-block:10px}
 .cup-duel-replay:disabled {opacity:.52;cursor:default}
 .cup-champion {margin:28px auto 0;padding:28px;width:min(520px,100%);background:#211c1d;border:1px solid #a47553;text-align:center}
+.cup-church {width:min(820px,100%,max(500px,calc(150dvh - 305px)));margin-inline:auto}
+.cup-church h2 {
+ margin:0 0 8px;
+ font:700 clamp(14px,2vw,17px)/1.2 'DM Sans',sans-serif;
+ color:#ffe2bc;
+}
+.cup-church-scene {margin:0;aspect-ratio:3 / 2;container-type:inline-size}
+.cup-church-scene img {display:block;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.cup-church-bubble {
+ position:absolute;
+ left:38%;
+ right:5%;
+ top:7%;
+ margin:0;
+ padding:clamp(6px,1.65cqw,17px);
+ border:2px solid #59362a;
+ border-radius:clamp(6px,1.5cqw,13px);
+ background:#fff0cf;
+ color:#2e1c1a;
+ box-shadow:0 3px #34211b9c;
+}
+.cup-church-bubble::before,.cup-church-bubble::after {
+ content:"";
+ position:absolute;
+ top:0;
+ left:-13cqw;
+ width:calc(13cqw + 1px);
+ height:16.5cqw;
+ clip-path:polygon(100% 14%,100% 36%,0 100%);
+ background:#59362a;
+}
+.cup-church-bubble::after {background:#fff0cf;clip-path:polygon(100% 16%,100% 33%,5% 94%)}
+.cup-church-bubble p {margin:0;font:800 clamp(12px,2.65cqw,22px)/1.12 'Barlow Condensed','Arial Narrow',sans-serif}
+.cup-church-bubble p+p {margin-top:.5em;color:#803518}
+.cup-church-actions {margin-top:10px}
+.cup-church-actions button {padding:9px clamp(7px,2vw,16px);font-size:clamp(10px,2.5vw,13px)}
 @media(max-width:720px) and (orientation:portrait){
  .cup-mode {padding-inline:12px}
  .cup-header {margin-bottom:10px}
@@ -174,6 +211,8 @@
  .cup-screen {max-height:calc(100dvh - 76px)}
  .cup-screen:not(.cup-party-scene) canvas {max-height:calc(100dvh - 78px);object-fit:contain}
  .cup-party-scene {width:min(100%,calc(150dvh - 114px));max-height:none;justify-self:center}
+ .cup-church {width:min(100%,max(260px,calc(150dvh - 215px)))}
+ .cup-church-scene {max-height:none}
  .cup-panel {padding:10px}
  .cup-panel h2 {font-size:30px;margin-bottom:6px}
  .cup-itinerary {display:none}

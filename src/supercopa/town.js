@@ -1,4 +1,4 @@
-import {tournament,partyStop,townSize} from './course.js';
+import {tournament,partyStop,churchStop,townSize} from './course.js';
 import {fill,polygon} from './scene.js';
 
 const palettes={
@@ -15,9 +15,8 @@ const scenery=[
  [31,236,18,13],[221,256,14,12],[285,275,17,12],[534,233,22,13],
  [42,354,20,12],[158,354,18,12],[324,358,17,11],[515,355,22,13],
 ];
-const church=[429,64,58,55];
 const houses=[[90,192,31,27],[132,187,29,32],[226,172,38,43],[369,173,36,43],[425,173,34,43]];
-const solids=[...tournament.map(place=>place.building),partyStop.building,church,...houses];
+const solids=[...tournament.map(place=>place.building),partyStop.building,churchStop.building,...houses];
 
 function sidewalk(ctx,x,y,w,h){
  fill(ctx,'#a3a18a',x,y,w,h);
@@ -77,7 +76,8 @@ export function buildTown(){
  scenery.forEach(p=>palm(ctx,...p));
  houses.forEach((shape,i)=>building(ctx,shape,
   [['#a16455','#c47a63','#dac48c','#594342'],['#8c624d','#b47d5b','#d3c09c','#74544e']][i%2]));
- building(ctx,church,['#9f5b4f','#b77865','#eee1b7','#704739'],true);
+ fill(ctx,'#a5a489',churchStop.door.x-8,119,16,15);
+ building(ctx,churchStop.building,['#9f5b4f','#b77865','#eee1b7','#704739'],true);
  fill(ctx,'#efdbb4',453,54,13,42);
  polygon(ctx,'#aa6c54',[[449,55],[459,42],[470,55]]);
  fill(ctx,'#e6d6aa',458,36,2,8);fill(ctx,'#e6d6aa',455,38,8,2);
@@ -102,13 +102,14 @@ export function walkTown(position,direction,dt){
  return {x,y:legal(x,nextY)?nextY:position.y};
 }
 
-export function drawTown(ctx,art,position,time,direction,stop){
+export function drawTown(ctx,art,position,time,direction,venue){
  ctx.drawImage(art,0,0);
- if(stop){
-  const {x,y}=stop.door;
-  const bob=Math.sin(time*6)*2;
-  fill(ctx,'#26333a',x-12,y-2,24,6);
-  polygon(ctx,'#f9b14b',[[x-6,y-16+bob],[x+6,y-16+bob],[x,y-7+bob]]);
+ if(venue){
+  const x=venue.door.x;
+  const y=venue.building[1]-41+Math.sin(time*5)*5;
+  polygon(ctx,'#35241c',[[x-6,y-2],[x+6,y-2],[x+6,y+6],[x+13,y+6],[x,y+20],[x-13,y+6],[x-6,y+6]]);
+  polygon(ctx,'#ff9d36',[[x-4,y],[x+4,y],[x+4,y+8],[x+9,y+8],[x,y+17],[x-9,y+8],[x-4,y+8]]);
+  fill(ctx,'#ffe1a1',x-3,y+1,2,7);
  }
  const {x,y}=position;
  const stride=(direction.x||direction.y)?Math.sin(time*16)*2:0;

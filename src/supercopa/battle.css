@@ -1,0 +1,189 @@
+.cup-battle {width:min(860px,100%);margin-inline:auto}
+.cup-battle-stage {
+ aspect-ratio:2.4 / 1;
+ isolation:isolate;
+ container-type:inline-size;
+ background:#6d4147;
+}
+.cup-battle-background {
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ object-fit:cover;
+ image-rendering:pixelated;
+}
+.cup-battle-floor {
+ position:absolute;
+ height:6%;
+ background:#3d2b3c64;
+ border-bottom:2px solid #85485292;
+ clip-path:polygon(9% 20%,22% 0,79% 0,91% 20%,100% 63%,81% 100%,19% 100%,0 63%);
+}
+.cup-battle-floor-far {left:66%;bottom:26%;width:21%}
+.cup-battle-stage .cup-battle-player {
+ position:absolute;
+ z-index:1;
+ left:18%;
+ bottom:-6%;
+ width:37%;
+ height:auto;
+ max-height:70%;
+ object-fit:contain;
+}
+.cup-battle-sofia {
+ position:absolute;
+ left:76.5%;
+ bottom:27%;
+ height:49%;
+ width:auto;
+ max-width:43%;
+ object-fit:contain;
+ object-position:bottom;
+ transform:translateX(-50%);
+ image-rendering:pixelated;
+}
+.cup-battle-stat {
+ position:absolute;
+ z-index:2;
+ display:grid;
+ gap:2px;
+ width:clamp(97px,26%,213px);
+ padding:clamp(5px,1.2cqw,11px);
+ background:#211a21ef;
+ border:1px solid #ffcf98ab;
+ border-inline-start:4px solid var(--accent);
+ box-shadow:3px 4px #23171570;
+}
+.cup-battle-stat-rival {top:4%;right:10.5%;border-inline-start-color:#fa89b4}
+.cup-battle-stat-player {bottom:8%;left:3%}
+.cup-battle-stat strong {
+ display:block;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+ font:800 clamp(15px,4.1cqw,30px)/1 'Barlow Condensed',sans-serif;
+ color:#fff5e0;
+}
+.cup-battle-stat small {
+ display:flex;
+ justify-content:space-between;
+ gap:2px;
+ font-size:clamp(8px,1.7cqw,11px);
+ font-weight:800;
+ color:#ead7c9;
+}
+.cup-battle-stat progress {width:100%;height:clamp(5px,1.35cqw,10px);accent-color:var(--accent)}
+.cup-battle-stat-rival progress {accent-color:#fa89b4}
+.cup-battle-ball {
+ position:absolute;
+ display:none;
+ left:73%;
+ top:44%;
+ z-index:3;
+ width:clamp(12px,4cqw,34px);
+ aspect-ratio:1;
+ border:2px solid #452335;
+ border-radius:50%;
+ background:conic-gradient(#fff1cd 0 80deg,#ec7ea2 80deg 135deg,#fff1cd 135deg 227deg,#364867 227deg 279deg,#fff1cd 279deg);
+ box-shadow:3px -2px #ffebca76;
+}
+.cup-battle-wave {
+ position:absolute;
+ display:none;
+ left:33%;
+ top:61%;
+ z-index:2;
+ width:12%;
+ aspect-ratio:1;
+ border:4px solid #ffc277;
+ clip-path:polygon(0% 34%,20% 7%,74% 0%,100% 19%,100% 78%,73% 100%,23% 90%,0% 65%);
+}
+.cup-battle[data-phase="chant"] .cup-battle-player {animation:cup-chant-step .36s ease-out both}
+.cup-battle[data-phase="chant"] .cup-battle-wave {display:block;animation:cup-chant-wave .36s ease-out both}
+.cup-battle[data-phase="impact"] .cup-battle-sofia {animation:cup-sofia-recoil .53s steps(1,end)}
+.cup-battle[data-phase="serve"] .cup-battle-ball {display:block;animation:cup-battle-serve .54s linear both}
+.cup-battle[data-phase="recovery"] .cup-battle-player {animation:cup-player-recoil .38s steps(1,end)}
+.cup-battle[data-phase="victory"] .cup-battle-sofia {animation:cup-sofia-leaves .48s steps(6,end) both}
+.cup-battle-controls {
+ display:grid;
+ grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
+ gap:clamp(6px,1.2vw,12px);
+ padding:clamp(7px,1.5vw,12px);
+ border:2px solid #b56e42;
+ border-radius:0 0 9px 9px;
+ background:#281e25;
+ box-shadow:inset 0 0 0 2px #58382b;
+}
+.cup-battle-controls p {
+ min-height:58px;
+ margin:0;
+ padding:clamp(8px,1.6vw,14px);
+ border-left:3px solid #f4a151;
+ background:#17151c;
+ color:#fff1d9;
+ font:700 clamp(13px,2.7vw,20px)/1.24 'DM Sans',sans-serif;
+}
+.cup-battle-menu {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-content:start}
+.cup-battle-menu button {
+ min-height:34px;
+ display:flex;
+ align-items:center;
+ gap:8px;
+ padding:7px 9px;
+ text-align:left;
+ font:800 clamp(13px,2vw,17px)/1.12 'Barlow Condensed',sans-serif;
+ letter-spacing:.01em;
+}
+.cup-battle-menu button:disabled {opacity:.52;cursor:default}
+.cup-battle-menu kbd {font:800 12px/1 'DM Sans',sans-serif;color:#ffb05d}
+.cup-battle-menu .cup-battle-exit {grid-column:1 / -1;justify-content:center}
+.cup-battle[data-phase="victory"] .cup-battle-controls p {color:#ffb969}
+.cup-battle-wipe {
+ position:fixed;
+ z-index:10;
+ inset:-5% -8%;
+ background:repeating-linear-gradient(135deg,#151117 0 31px,#24202a 31px 44px);
+ border-inline:clamp(14px,7vw,76px) solid #ff8a30;
+ box-shadow:0 0 0 9px #ffe1a1;
+ transform:skewX(-9deg);
+ animation:cup-wipe-in .33s steps(12,end) both;
+}
+.cup-battle-wipe.is-opening {animation-name:cup-wipe-out}
+@keyframes cup-wipe-in {from{transform:translateX(-125%) skewX(-9deg)}to{transform:translateX(0) skewX(-9deg)}}
+@keyframes cup-wipe-out {from{transform:translateX(0) skewX(-9deg)}to{transform:translateX(125%) skewX(-9deg)}}
+@keyframes cup-chant-step {40%{transform:translate(9%,-6%)}}
+@keyframes cup-chant-wave {from{transform:scale(.3);opacity:1}to{transform:translate(160%,-89%) scale(1.9);opacity:0}}
+@keyframes cup-sofia-recoil {
+ 22%,66%{transform:translateX(-44%);filter:brightness(1.5)}
+ 44%,90%{transform:translateX(-54%)}
+}
+@keyframes cup-battle-serve {
+ from {left:73%;top:44%;transform:scale(.65) rotate(0)}
+ 52% {left:50%;top:31%;transform:scale(.86) rotate(-240deg)}
+ to {left:26%;top:68%;transform:scale(1.14) rotate(-510deg)}
+}
+@keyframes cup-player-recoil {30%,65%{transform:translateX(-7%);filter:brightness(1.45)}}
+@keyframes cup-sofia-leaves {to{transform:translate(-50%,23%);opacity:0}}
+@media(max-width:620px){
+ .cup-battle-stage {aspect-ratio:3 / 2}
+ .cup-battle-stage .cup-battle-player {left:18%;width:45%}
+ .cup-battle-sofia {height:44%}
+ .cup-battle-stat-rival {right:7%}
+ .cup-battle-stat-player {bottom:7%;left:2%}
+ .cup-battle-controls {grid-template-columns:1fr}
+ .cup-battle-controls p {min-height:48px}
+}
+@media(max-height:530px) and (orientation:landscape){
+ .cup-battle {width:min(100%,max(310px,calc(200dvh - 235px)))}
+ .cup-battle-stage {aspect-ratio:2.55 / 1}
+ .cup-battle-controls {padding:6px}
+ .cup-battle-menu button {min-height:27px;padding-block:4px}
+}
+@media(hover:none) and (pointer:coarse){
+ .cup-battle-menu kbd {display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .cup-battle-wipe,.cup-battle-wipe.is-opening {animation-duration:1ms}
+ .cup-battle :is(img,canvas,span) {animation-duration:1ms!important}
+}

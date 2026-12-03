@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture,matchOutcome,nextStop,newTournament,partyOutcome,readTournament,writeTournament} from '../src/supercopa/course.js';
+import {churchStop,currentFixture,matchOutcome,nearbyEntrance,nextStop,newTournament,partyOutcome,partyStop,readTournament,startPosition,tournament,writeTournament} from '../src/supercopa/course.js';
 import {drive,driveProgress,newDrive} from '../src/supercopa/bus.js';
 import {meter,newDuel,turnCup,updateDuel} from '../src/supercopa/party.js';
 import {walkTown} from '../src/supercopa/town.js';
+import {advanceBattle,chants,chooseChant,newBattle,rollEncounter} from '../src/supercopa/battle.js';
 
 test('Supercopa preserva a ordem dos ginásios e exige vencer o vira-copo para liberar a final',()=>{
  const fresh=newTournament();
@@ -147,4 +148,56 @@ test('mapa aceita diagonais e impede atravessar o bloco do CIEP',()=>{
  let approaching=position;
  for(let i=0;i<20;i++)approaching=walkTown(approaching,{x:0,y:-1},.05);
  assert.ok(approaching.y>=123&&approaching.y<position.y);
+});
+
+test('a rua do CIEP conduz até a entrada da igreja, que continua com colisão nas paredes',()=>{
+ let position={...startPosition};
+ for(let i=0;i<65;i++)position=walkTown(position,{x:1,y:0},.05);
+ assert.ok(Math.hypot(position.x-churchStop.door.x,position.y-churchStop.door.y)<10);
+ for(let i=0;i<20;i++)position=walkTown(position,{x:0,y:-1},.05);
+ const [,top,,height]=churchStop.building;
+ assert.ok(position.y>=top+height+3&&position.y<churchStop.door.y);
+});
+
+test('Entrar identifica os ginásios e os locais opcionais pelo ponto de entrada',()=>{
+ for(const place of [...tournament,partyStop,churchStop]){
+  assert.equal(nearbyEntrance(place.door),place);
+ }
+ const {x,y}=churchStop.door;
+ assert.equal(nearbyEntrance({x,y:y+20}),churchStop);
+ assert.equal(nearbyEntrance({x,y:y+21}),null);
+ assert.equal(nearbyEntrance({x:213,y:240}),null);
+ assert.equal(nearbyEntrance({x:490,y:219}),null);
+});
+
+test('encontro tem 30% de chance e a vitória sobre Sofia é mantida no save',()=>{
+ assert.equal(rollEncounter(()=>.299),true);
+ assert.equal(rollEncounter(()=>.3),false);
+ const state={...newTournament(),phase:'map',sofiaBeaten:true};
+ let saved;
+ const storage={setItem:(key,value)=>{saved=value;},getItem:()=>saved};
+ writeTournament(storage,state);
+ assert.deepEqual(readTournament(storage),state);
+});
+
+test('os três gritos reduzem a concentração e Sofia revida com dois saques',()=>{
+ const battle=newBattle();
+ for(const [index,move] of [0,1,3].entries()){
+  assert.equal(chooseChant(battle,move),true);
+  assert.equal(battle.chant,chants[move]);
+  assert.equal(chooseChant(battle,index),false);
+  advanceBattle(battle,.36);
+  assert.equal(battle.sofiaFocus,2-index);
+  advanceBattle(battle,.62);
+  if(battle.phase==='victory')break;
+  assert.equal(battle.phase,'serve');
+  advanceBattle(battle,.54);
+  assert.equal(battle.playerEnergy,100-(index+1)*22);
+  advanceBattle(battle,.60);
+  assert.equal(battle.phase,'ready');
+ }
+ assert.equal(battle.phase,'victory');
+ assert.equal(battle.sofiaFocus,0);
+ assert.equal(battle.playerEnergy,56);
+ assert.equal(chooseChant(battle,0),false);
 });

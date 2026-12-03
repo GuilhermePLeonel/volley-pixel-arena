@@ -1,15 +1,18 @@
 import './style.css';
-import {tournament,townSize,startPosition,newTournament,readTournament,writeTournament,nextStop,currentFixture,matchOutcome,partyStop,partyOutcome} from './course.js';
+import {tournament,townSize,startPosition,newTournament,readTournament,writeTournament,currentFixture,matchOutcome,partyStop,partyOutcome,churchStop,nearbyEntrance} from './course.js';
 import {runScene,movement,stickMarkup} from './scene.js';
 import {newDrive,drive,drawDrive,driveProgress,roadSize} from './bus.js';
 import {buildTown,drawTown,walkTown} from './town.js';
 import {partyMarkup,playParty} from './party-view.js';
+import {churchMarkup} from './church.js';
+import {encounterStep,rollEncounter} from './battle.js';
+import {battleMarkup,playBattle} from './battle-view.js';
 
 export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
  let storage;
  try{storage=window.localStorage;}catch{}
  let state=readTournament(storage);
- let screen;
+ let screen,walkedForEncounter=0;
  const root=document.createElement('section');
  root.className='cup-mode hidden';
  root.setAttribute('aria-labelledby','cupTitle');
@@ -45,6 +48,7 @@ export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
  cancellation.addEventListener('close',()=>{
   if(cancellation.returnValue!=='reset')return;
   state=newTournament();
+  walkedForEncounter=0;
   save();
   returnToMenu();
  });
@@ -57,9 +61,12 @@ export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
 
  function save(){writeTournament(storage,state);}
 
- function changeScene(markup){
+ function changeScene(markup,heading){
   screen?.abort();
   screen=new AbortController();
+  const title=by('#cupTitle');
+  title.textContent=heading??'SUPERCOPA';
+  title.classList.toggle('cup-custom-title',Boolean(heading));
   by('.cup-scene').innerHTML=markup;
   return screen.signal;
  }
@@ -126,53 +133,125 @@ export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
  }
 
  function mountTown(){
-  const stop=nextStop(state);
+  const venue=tournament[state.round];
   const fixture=currentFixture(state);
-  const checkpoint=state.position;
   const signal=changeScene(`<div class="cup-layout">
    <div class="cup-screen"><canvas width="${townSize.width}" height="${townSize.height}" tabindex="0" role="img" aria-label="Mapa caminhável de Vassouras"></canvas></div>
    <aside class="cup-panel"><h2>Vassouras</h2>
-    <p><strong>${stop.name}</strong> é o seu próximo destino. Siga o marcador laranja.</p>
+    <p>${venue?`<strong>${venue.name}</strong> recebe o próximo jogo. Siga a seta laranja.`:'A Supercopa terminou. A cidade está aberta para explorar.'}</p>
     <p class="cup-keyboard">Ande com WASD ou as setas. Pressione Enter na entrada.</p>
     <ol class="cup-itinerary">${tournament.map((venue,i)=>`<li${i===state.round?' aria-current="step"':''}>
      ${venue.name}${i<state.round?' <span aria-label="Vitória">✓</span>':''}</li>`).join('')}</ol>
-    <p class="cup-party-goal">${state.partyWon?'✓ Vira-copo vencido.':'Vença o vira-copo para liberar a final.'}</p>
+    ${venue&&!state.partyWon?'<p class="cup-party-goal">Vença o vira-copo na festa para liberar a final.</p>':''}
     ${stickMarkup}
-    <button type="button" class="primary cup-action" data-match disabled>${fixture?'JOGAR PARTIDA':'FINAL BLOQUEADA'}</button>
-    <button type="button" class="secondary cup-duel-replay" data-party disabled>ENTRAR NA FESTA</button>
+    <p id="cupTownEntrance" role="status">Aproxime-se de uma entrada.</p>
+    <button type="button" class="primary cup-action" data-enter aria-describedby="cupTownEntrance" disabled>ENTRAR</button>
+    ${venue?'':'<button type="button" class="secondary cup-duel-replay" data-result>VER RESULTADO</button>'}
    </aside>
   </div>`);
-  const match=by('[data-match]'), party=by('[data-party]'), ctx=by('canvas').getContext('2d'), art=buildTown();
+  const entry=by('[data-enter]'),entryLabel=by('#cupTownEntrance');
+  const ctx=by('canvas').getContext('2d'),art=buildTown();
   ctx.canvas.focus({preventScroll:true});
   window.addEventListener('pagehide',save,{signal});
   const direction=movement(by('.cup-stick'),signal);
-  let time=0;
-  function enter(destination,action){
-   if(action.disabled||document.querySelector('dialog[open]'))return;
-   state.position={...destination.door};
-   save();
-   if(destination===partyStop)mountParty();
-   else playMatch();
+  let time=0,previous=null,encountering=false;
+
+  function updateEntrance(){
+   const place=nearbyEntrance(state.position);
+   if(place===previous)return;
+   previous=place;
+   entry.disabled=!place;
+   entryLabel.textContent=place?.name??'Aproxime-se de uma entrada.';
   }
-  match.onclick=()=>enter(fixture,match);
-  party.onclick=()=>enter(partyStop,party);
+
+  entry.onclick=()=>{
+   const place=nearbyEntrance(state.position);
+   if(!place||encountering||document.querySelector('dialog[open]'))return;
+   state.position={...place.door};
+   save();
+   if(place===fixture)playMatch();
+   else if(place===partyStop)mountParty();
+   else if(place===churchStop)mountChurch();
+   else mountVenue(place);
+  };
+  if(!venue)by('[data-result]').onclick=mountChampion;
   window.addEventListener('keydown',event=>{
-   if(event.key!=='Enter'||event.repeat||event.target instanceof HTMLButtonElement)return;
-   const nearby=party.disabled?match:party;
-   if(nearby.disabled)return;
+   if(event.key!=='Enter'||event.repeat||event.target instanceof HTMLButtonElement||entry.disabled)return;
    event.preventDefault();
-   nearby.click();
+   entry.click();
   },{signal});
   runScene(signal,dt=>{
+   if(encountering||cancellation.open)return;
    const v=direction();
-   if(!document.querySelector('dialog[open]'))state.position=walkTown(state.position,v,dt);
+   const before=state.position;
+   state.position=walkTown(before,v,dt);
    time+=dt;
-   drawTown(ctx,art,state.position,time,v,stop);
-   const closeTo=destination=>Math.hypot(state.position.x-destination.door.x,state.position.y-destination.door.y)<=20;
-   match.disabled=!fixture||!closeTo(fixture);
-   party.disabled=!closeTo(partyStop);
+   drawTown(ctx,art,state.position,time,v,venue);
+   updateEntrance();
+   if(state.sofiaBeaten)return;
+   const distance=Math.hypot(state.position.x-before.x,state.position.y-before.y);
+   if(!distance)return;
+   walkedForEncounter=Math.min(encounterStep,walkedForEncounter+distance);
+   if(walkedForEncounter<encounterStep||previous)return;
+   walkedForEncounter=0;
+   if(rollEncounter()){
+    encountering=true;
+    save();
+    openBattle(signal,()=>{encountering=false;});
+   }
   });
-  drawTown(ctx,art,checkpoint,0,{x:0,y:0},stop);
+  drawTown(ctx,art,state.position,0,{x:0,y:0},venue);
+  updateEntrance();
+ }
+
+ function mountVenue(place){
+  const round=tournament.indexOf(place);
+  const message=round===state.round?'Vença o vira-copo na festa para liberar a partida da final.':
+   round<state.round?'O Rino Finanças já venceu nesta quadra.':'A partida desta quadra acontece em outra rodada.';
+  changeScene(`<article class="cup-champion">
+   <h2>${place.name}</h2>
+   <p>${message}</p>
+   <button class="primary cup-action" type="button">VOLTAR À CIDADE</button>
+  </article>`);
+  const exit=by('.cup-action');
+  exit.onclick=mountTown;
+  exit.focus({preventScroll:true});
+ }
+
+ function mountChurch(){
+  changeScene(churchMarkup,'Oração com pastor GN');
+  root.scrollTop=0;
+  const exit=by('[data-church-exit]');
+  exit.onclick=mountTown;
+  exit.focus({preventScroll:true});
+ }
+
+ function openBattle(mapSignal,resumeMap){
+  const curtain=document.createElement('div');
+  curtain.className='cup-battle-wipe';
+  curtain.setAttribute('aria-hidden','true');
+  root.append(curtain);
+  const remove=()=>curtain.remove();
+  mapSignal.addEventListener('abort',remove,{once:true});
+  curtain.addEventListener('animationend',()=>{
+   mapSignal.removeEventListener('abort',remove);
+   if(cancellation.open){
+    resumeMap();
+    remove();
+    return;
+   }
+   const signal=changeScene(battleMarkup,'Batalha de torcida');
+   root.scrollTop=0;
+   curtain.classList.add('is-opening');
+   curtain.addEventListener('animationend',remove,{once:true,signal});
+   signal.addEventListener('abort',remove,{once:true});
+   playBattle(by('.cup-scene'),{athlete:getAthlete(),signal,paused:()=>cancellation.open,
+    onExit:mountTown,onWin:()=>{
+     state={...state,sofiaBeaten:true};
+     save();
+    },
+   });
+  },{once:true,signal:mapSignal});
  }
 
  function mountParty(){
@@ -188,12 +267,16 @@ export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
  function mountChampion(){
   changeScene(`<div class="cup-champion"><h2>Campeões da Supercopa</h2>
    <p>O Rino Finanças venceu nas quatro quadras de Vassouras.</p>
-   <button type="button" class="primary cup-action">NOVA SUPERCOPA</button></div>`);
+   <button type="button" class="primary cup-action">NOVA SUPERCOPA</button>
+   <button type="button" class="secondary cup-duel-replay" data-explore>EXPLORAR VASSOURAS</button></div>`);
   by('.cup-action').onclick=()=>{
-   state=newTournament();
+   const beaten=state.sofiaBeaten===true;
+   state={...newTournament(),...(beaten?{sofiaBeaten:true}:{})};
+   walkedForEncounter=0;
    save();
    open();
   };
+  by('[data-explore]').onclick=mountTown;
   by('.cup-action').focus({preventScroll:true});
  }
 

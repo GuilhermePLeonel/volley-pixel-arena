@@ -6,6 +6,8 @@ export const tournament = [
 ];
 
 export const partyStop={id:'festa',name:'Festa das atléticas',door:{x:122,y:313},building:[58,249,126,53]};
+export const churchStop={id:'igreja',name:'Igreja',door:{x:458,y:131},building:[429,64,58,55]};
+const townEntrances=[...tournament,partyStop,churchStop];
 export const startPosition={...tournament[0].door};
 export const townSize={width:570,height:389};
 const saveKey='volley-rino-supercopa-v1';
@@ -20,7 +22,7 @@ export function readTournament(storage){
   const position=Number.isFinite(x)&&Number.isFinite(y)&&x>0&&x<townSize.width&&y>0&&y<townSize.height?
    {x,y}:{...startPosition};
   return {phase:round===tournament.length?'champion':saved.phase==='bus'?'bus':'map',
-   round,position,partyWon:saved.partyWon===true};
+   round,position,partyWon:saved.partyWon===true,...(saved.sofiaBeaten===true?{sofiaBeaten:true}:{})};
  }catch{return newTournament();}
 }
 
@@ -37,6 +39,17 @@ export function nextStop(state){
 export function currentFixture(state){
  const stop=nextStop(state);
  return state.phase==='map'&&stop!==partyStop?stop??null:null;
+}
+
+export function nearbyEntrance(position){
+ let closest=null,range=20;
+ for(const place of townEntrances){
+  const distance=Math.hypot(position.x-place.door.x,position.y-place.door.y);
+  if(distance>range)continue;
+  closest=place;
+  range=distance;
+ }
+ return closest;
 }
 
 export function partyOutcome(state,winner){
