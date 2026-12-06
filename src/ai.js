@@ -62,6 +62,7 @@ export function coordinateInterceptor(state,eligible,path,team,rules,speed,serve
  const context=[active,rules.side,rules.touches,rules.last,serveReceive,assigned].join(':');
  if(state.context!==context){state.context=context;state.selection=null;state.timer=0}
  if(!active||!eligible.length){state.selection=null;state.timer=0;return null}
+ if(state.selection&&!eligible.includes(state.selection.player)){state.selection=null;state.timer=0}
  state.timer-=dt;
  if(state.timer<=0){
   const choices=interceptorChoices(eligible,path,team,rules,speed,serveReceive,plan);
@@ -113,12 +114,14 @@ export function updateAI(game,dt){
   const own=players.slice(team*6,team*6+6),speed=botSpeed(game),rotation=rules.rotation[team];
   const state=game.teamTactics[team];
   const plan=createTeamPlan(game,own,path,speed);
-  const assigned=game.setTarget?.team===team&&rules.side===team&&rules.touches===2?game.setTarget.playerId:null;
+  const assignedPlayer=game.setTarget?.team===team&&rules.side===team&&rules.touches===2?
+   own.find(p=>p.id===game.setTarget.playerId&&!p.recoil):null;
+  const assigned=assignedPlayer?.id??null;
   const human=own.find(p=>p===game.controlled&&!game.liberoOff);
   const touches=rules.side===team?rules.touches:0;
   const humanReady=!!human&&!game.touchAiming&&touches<2&&path.some((q,i)=>
    i>0&&q.t<=.3&&q.y<path[i-1].y&&q.y<2.55&&q.y>.5&&dist(human,q)<.6);
-  const eligible=own.filter(p=>assigned!==null?p.id===assigned:p!==human||humanReady);
+  const eligible=own.filter(p=>!p.recoil&&(assigned!==null?p===assignedPlayer:p!==human||humanReady));
   const flight=game.flight;
   const fromOpponent=flight&&flight.team!==team;
   const reaction=game.difficulty==='Muito difícil'?.08:game.difficulty==='Fácil'?.23:game.difficulty==='Difícil'?.12:.18;
@@ -134,6 +137,13 @@ export function updateAI(game,dt){
   state.blockers=plan.blockers.map(p=>p.id);
   state.settingGoal=plan.settingGoal;
   for(const p of own){
+   if(p.recoil){
+    p.phase=plan.phase;
+    p.responsibility='Recuperar do impacto';
+    p.contactPriority=0;
+    p.moveTarget=p.tacticalTarget={x:p.x,z:p.z};
+    continue;
+   }
    const job=plan.jobs.get(p.id);
    const responsible=chosen===p;
    const target=selection?.target;

@@ -70,7 +70,7 @@ test('a formação volta a encarar a rede e o saque usa sua pose própria',()=>{
   assert.equal(player.spriteMirror,false);
  }
  assert.equal(g.controlled.action,'serve-ready');
- g.special();
+ g.jump(g.controlled);
  g.update(frame);
  assert.equal(g.controlled.actionPose,'serve-ready');
  assert.ok(g.userServe({x:6,z:0},.7));
@@ -164,7 +164,7 @@ test('sacar no ápice acelera a bola, mantém altura de rede e ativa o rastro',(
    if(type==='impact')impacts.push(data);
   });
   g.aim={x:7,z:1};
-  g.special();
+  g.jump(g.controlled);
   for(let i=0;i<12;i++)g.update(frame);
   if(atPeak)while(g.controlled.vy>0)g.update(frame);
   g.touchAiming=true;
@@ -179,4 +179,31 @@ test('sacar no ápice acelera a bola, mantém altura de rede e ativa o rastro',(
   return g.ball.vx;
  }
  assert.ok(serve(true)>serve(false)*1.25);
+});
+
+test('dois acionamentos de salto lançam a bola e permitem um saque especial em partida',()=>{
+ const impacts=[];
+ const g=makeGame('Levantador',(event,data)=>{if(event==='impact')impacts.push(data)});
+ const p=g.controlled;
+ const step=n=>{for(let i=0;i<n;i++)g.update(frame)};
+ g.special();
+ assert.equal(g.serveToss,true);
+ step(43);
+ assert.equal(p.y,0);
+ assert.equal(g.userTouch(),false,'bater longe da bola não inicia o rally');
+ g.keys.w=true;
+ step(13);
+ g.special();
+ step(17);
+ g.keys.w=false;
+ step(15);
+ assert.ok(p.takeoffX<-9&&p.x>-9,'salta fora e avança dentro da quadra');
+ assert.ok(g.userTouch());
+ assert.equal(g.rules.last,p.id);
+ assert.equal(g.serveToss,false);
+ assert.equal(g.serveFlight,true);
+ assert.equal(g.flight.special,true);
+ assert.equal(g.specialCutIn.kind,'serve');
+ step(111);
+ assert.equal(impacts[0].special,true);
 });

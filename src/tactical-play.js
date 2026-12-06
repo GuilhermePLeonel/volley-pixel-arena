@@ -67,7 +67,7 @@ function block(plan,own,rotation,context,speed){
  if(!context)return [];
  const {lane,remaining,attacking,tempo}=context,team=own[0].team;
  const middle=Math.abs(lane)<1.45;
- const front=own.filter(p=>isFront(p,rotation)&&p.role!=='Líbero');
+ const front=own.filter(p=>!p.recoil&&isFront(p,rotation)&&p.role!=='Líbero');
  const homeLane=p=>local(team,preferredPosition(p,rotation,'defense')).z;
  const candidates=front.map(p=>{
   const principal=middle?p.role==='Central':Math.sign(homeLane(p))===Math.sign(lane)&&p.role!=='Central';

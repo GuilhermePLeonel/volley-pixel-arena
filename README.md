@@ -59,6 +59,8 @@ Escolha posição e dificuldade e inicie uma partida ou treino. Use WASD para mo
 
 A potência depende do momento do contato. No chão, uma bola enviada ao outro lado sai como largada. Durante a subida ou a descida do salto, sai uma cortada média. O contorno dourado marca a janela de força máxima. Ela começa 230 ms antes do ponto mais alto e termina 230 ms depois, enquanto o salto segue em movimento. Um salto com corrida de aproximação pode gerar uma cortada especial, com uma pausa cinematográfica, um retrato de ataque exclusivo do atleta e um rastro de fogo azul. O brilho dourado também indica o ápice do saque viagem.
 
+No seu saque, clique para sacar parado ou pressione Espaço para lançar a bola. Após lançar, mova-se e pressione Espaço novamente para saltar. Para o saque especial azul, salte de trás da linha de fundo, avance no ar e bata quando alcançar a bola com o contorno dourado. No celular, use LANÇAR, o analógico, PULAR e TOCAR.
+
 Uma cortada forte de trás da linha de três metros precisa passar acima da rede em linha reta. O jogo aprofunda a mira conforme a distância e a altura de contato. Se não houver ângulo para aterrissar dentro da quadra, a batida sai com força média.
 
 O cometa azul sai a 29 m/s, 45% mais rápido que uma cortada normal de potência máxima. Adversários também podem acertá-lo na janela alta do salto e o rally segue sem pausa.
@@ -68,6 +70,16 @@ Ao vencer a última partida da carreira, o pódio abre com uma animação silenc
 Nas duas primeiras bolas, um contato em queda dentro do alcance também pode gerar uma recepção ou um levantamento automático na direção da mira. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica o atacante escolhido.
 
 No celular, arraste o analógico da esquerda para andar ou correr e toque em PULAR para saltar ou mergulhar como líbero. Use o botão maior à direita para tocar na bola. Para ajustar a mira, arraste nesse botão e solte no momento da batida. Você também pode tocar na quadra para mirar. O botão de pausa fica no alto da tela. Os controles aceitam toques simultâneos em retrato e paisagem.
+
+## Treinos
+
+Entre em **Treinar** e escolha o exercício. A quadra é a mesma das partidas. Cada tentativa se repete automaticamente e os exercícios não têm placar. **Como treinar** explica os controles e **Parar treino** retorna ao menu.
+
+- **Ataque:** acompanhe o passe do líbero para abrir a passada. Em seguida, o levantador entrega a bola na posição escolhida. Alterne entre o tempo da posição, bola alta e bola rápida.
+- **Defesa:** no fundo da sua quadra, mova-se para defender as cortadas do atacante adversário escolhido.
+- **Bloqueio:** contra o levantador e o atacante adversários, alinhe-se na rede e salte quando a cortada for passar.
+- **Saque:** pratique sozinho o saque parado, o viagem e o especial azul.
+- **Levantamento:** jogue com os seis atletas do seu lado. Comece na rede ou infiltre de P1, P6 ou P5 para levantar a partir de um passe da linha de recepção. A mira define o destino do segundo toque.
 
 ## Implementado
 
@@ -93,7 +105,7 @@ As formações editáveis ficam em [src/tactics.js](src/tactics.js). As coordena
 
 ### Depuração tática
 
-Abra a partida ou o treino e pressione **F2**. Também é possível abrir com **?tatica=1** no endereço, inclusive no celular. Escolha a rotação e o time sacador ou acione P4, P3 ou P2 para simular um levantamento seguido de ataque adversário.
+Abra uma partida e pressione **F2**. Também é possível abrir com **?tatica=1** no endereço, inclusive no celular. Escolha a rotação e o time sacador ou acione P4, P3 ou P2 para simular um levantamento seguido de ataque adversário.
 
 O painel mostra a fase atual, a posição oficial por atleta, os alvos, a responsabilidade, a animação e o próximo contato calculado. A quadra mostra setas, a trajetória prevista, os corredores de recepção e defesa, os alvos de levantamento e a posição dos bloqueadores.
 

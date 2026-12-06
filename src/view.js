@@ -210,6 +210,7 @@ export class View{
  }
  updateCoaches(game,dt){
   this.coaches.forEach((coach,side)=>{
+   if(game.training){coach.sprite.visible=false;return;}
    coach.reaction=Math.max(0,coach.reaction-dt);
    const cheering=coach.reaction>0;
    const texture=side===0?(game.xandao?this.xandao:cheering?this.coachCheer:this.coachIdle):
@@ -343,11 +344,11 @@ export class View{
  texture(c){let t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.colorSpace=THREE.SRGBColorSpace;return t}
  makePlayer(p){let texture=this.atlases.original.clone();texture.repeat.set(1/12,1/12);texture.needsUpdate=true;let sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));sprite.center.set(.5,.1);sprite.scale.set(1.85,1.85,1);this.scene.add(sprite);let shadow=this.shadow(.33);let marker=new THREE.Mesh(new THREE.RingGeometry(.4,.46,32),new THREE.MeshBasicMaterial({color:0xff8a30,side:THREE.DoubleSide}));marker.rotation.x=-Math.PI/2;this.scene.add(marker);return {sprite,shadow,marker,atlas:this.atlases.original}}
  updatePlayerSprite(p,m,team){
-  const pose=p.actionTime>0?p.actionPose:p.jumpProgress!=null?'jump':p.action==='serve-ready'?'serve-ready':
+  const pose=p.recoil?'recoil':p.actionTime>0?p.actionPose:p.jumpProgress!=null?'jump':p.action==='serve-ready'?'serve-ready':
    p.y>.2?'attack':p.action==='run'?'run':'idle';
   const moving=p.action==='run';
   const serving=pose==='serve-ready'||pose==='serve'||pose==='jump'&&p.action==='serve-ready';
-  if(serving||pose==='idle'||p.spriteBack===undefined)p.spriteBack=p.team===0;
+  if(serving||pose==='idle'||pose==='recoil'||p.spriteBack===undefined)p.spriteBack=p.team===0;
   else if(moving){
    const forward=Math.cos(p.facing),lateral=Math.sin(p.facing);
    if(forward>.4)p.spriteBack=true;
@@ -370,6 +371,13 @@ export class View{
    case 'attack':row=8;start=5;count=4;break;
    case 'dive':row=10;start=1;count=9;break;
    case 'jump':row=jump.row;start=jump.column;break;
+   case 'recoil':{
+    const progress=p.recoil.slideProgress;
+    start=progress<1?5+Math.floor(progress*3):8;
+    m.sprite.material.rotation=-.36*Math.sin(Math.PI*progress)*Math.sign(p.recoil.dz||-1);
+    m.sprite.scale.y*=.94-.12*progress;
+    break;
+   }
   }
   const frame=moving&&pose==='run'?start+Math.floor(p.anim*5)%count:
    start+Math.min(count-1,Math.floor(Math.max(0,1-(p.actionTime||0)/.55)*count));
@@ -392,7 +400,7 @@ export class View{
   const serveDirection=flight?.team===1?-1:1;
   const leavingServer=flight?.kind==='serve'&&ball.live&&
    (ball.x-flight.origin.x)*serveDirection<.25;
-  const visible=(ball.live||!!flight)&&!leavingServer;
+  const visible=(ball.live||!!flight||game.training&&!game.awaitUserServe)&&!leavingServer;
   this.ball.visible=this.ballShadow.visible=visible;
   if(!visible)return;
   this.ball.position.set(ball.x,ball.y,ball.z);
@@ -425,11 +433,15 @@ export class View{
   this.camera.position.set(-depth*Math.cos(this.cameraYaw),20-2.1*focus,depth*Math.sin(this.cameraYaw));
   this.camera.lookAt((attacker?.x??0)*focus*.22,(attacker?.y??0)*focus*.32,(attacker?.z??0)*focus*.28);
   game.cameraYaw=this.cameraYaw;
+  const recoiling=[];
   for(const [i,p] of game.players.entries()){
    const mesh=this.playerMeshes[i];
+   mesh.sprite.visible=mesh.shadow.visible=!p.inactive;
+   if(p.inactive){mesh.marker.visible=false;continue;}
    mesh.sprite.position.set(p.x,.1+p.y,p.z);
    const pose=p===attacker?{...p,actionTime:.55-.32*phase}:p;
    this.updatePlayerSprite(pose,mesh,game.teams[p.team]);
+   if(p.recoil)recoiling.push(mesh.sprite);
    mesh.shadow.position.set(p.x,.1,p.z);
    mesh.shadow.scale.setScalar(1-p.y*.12);
    mesh.marker.visible=p===game.controlled&&!game.liberoOff;
@@ -447,6 +459,7 @@ export class View{
   const powered=canPlay&&game.inPowerWindow()&&(game.awaitUserServe||game.ball.live);
   const outlineTarget=(cutIn||powered)&&game.controlled?this.playerMeshes[game.controlled.id].sprite:null;
   this.powerEffects.update(outlineTarget,Boolean(cutIn),cutIn?cutIn.duration*phase:now/1000,phase);
+  this.powerEffects.updateRecoil(recoiling,game.clock);
   this.renderer.render(this.scene,this.camera);
  }
  updateShotPreview(game){

@@ -10,6 +10,7 @@ import {playExplosion} from './audio.js';
 import {playVictory,victoryMarkup} from './celebration.js';
 import {athletesForRole,athleteById} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
+import {drills,serveGuide} from './training-options.js';
 import teamReference from './assets/equipe-referencia-menu.webp';
 import rinoIcon from './assets/volley-rino.png';
 const athletePortraits=import.meta.glob('./assets/retratos/*.png',{eager:true,query:'?url',import:'default'});
@@ -42,6 +43,17 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
    <div class="match-meta"><span id="serve">● SAQUE RINO FINANÇAS</span><span id="touches">0 / 3 TOQUES</span><span id="rotation">ROTAÇÃO P1</span></div>
    <div class="cup-match-venue hidden" id="matchVenue"></div>
   </div>
+  <section id="trainingPanel" class="training-panel hidden" aria-label="Configuração de treino">
+   <div class="training-selects">
+    <label>Exercício<select id="trainingDrill"></select></label>
+    <label id="trainingPositionLabel"><span id="trainingPositionTitle"></span><select id="trainingPosition"></select></label>
+    <label id="trainingVariationLabel"><span id="trainingVariationTitle"></span><select id="trainingVariation"></select></label>
+   </div>
+   <div class="training-actions">
+    <details id="trainingHelp" class="training-help"><summary>Como treinar</summary><dl id="trainingGuide"></dl></details>
+    <button id="trainingStop" type="button" class="secondary">Parar treino</button>
+   </div>
+  </section>
   <button id="pauseTouch" class="pause-touch" type="button" aria-label="Opções da partida">Ⅱ</button>
   <div class="game-status">
    <div class="game-message" id="message" role="status"></div>
@@ -66,7 +78,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  </div>
 </div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupPause" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Toque no botão maior para bater ou arraste nele para ajustar a mira antes de soltar. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Mire no chão com o mouse e clique com o botão esquerdo para tocar.</p><p>No chão, o toque para o outro lado sai como largada. No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O contorno dourado indica o ápice. Para a cortada especial, corra antes de pular e acerte no ápice. No saque, o brilho indica a janela de força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
 <aside id="superCutIn" class="super-cut-in hidden" aria-label="Cortada especial">
- <div class="super-panel"><div id="superPortrait" class="super-portrait" role="img"></div><strong>ATAQUE ESPECIAL</strong></div>
+ <div class="super-panel"><div id="superPortrait" class="super-portrait" role="img"></div><strong id="superTitle">ATAQUE ESPECIAL</strong></div>
 </aside>
 <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div>
  <h2 id="resultTitle"></h2><div id="resultContent"></div>
@@ -93,6 +105,45 @@ let game,view,tactics,cup;
 let active=false,loading=false,audio=null;
 function sound(type,position){if($('matchLoader').open)return;if(type==='point')view.showCoachReaction(position?.team,game.xandao);if(type==='impact'){view.showImpact(position);if(audio)playExplosion(audio);return}if(!audio)return;let o=audio.createOscillator(),g=audio.createGain();let f={hit:190,pass:300,serve:240,point:520,whistle:900,net:120,jump:200,block:145}[type]||200;o.type=type==='whistle'?'sine':'triangle';o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(f*.65,audio.currentTime+.12);g.gain.setValueAtTime(.025,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.13);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.14)}
 const $=id=>document.getElementById(id);
+const drillSelect=$('trainingDrill'),positionSelect=$('trainingPosition'),variationSelect=$('trainingVariation');
+drillSelect.replaceChildren(...Object.entries(drills).map(([id,drill])=>new Option(drill.label,id)));
+
+function fillGuide(list,guide){
+ list.replaceChildren(...guide.flatMap(([name,description])=>{
+  const term=document.createElement('dt'),definition=document.createElement('dd');
+  term.textContent=name;definition.textContent=description;
+  return [term,definition];
+ }));
+}
+const serveHelp=document.createElement('details');
+serveHelp.className='serve-help';
+serveHelp.innerHTML='<summary>Tipos de saque</summary><dl></dl>';
+fillGuide(serveHelp.querySelector('dl'),serveGuide);
+$('closeHelp').before(serveHelp);
+
+function showDrillOptions(){
+ const drill=drills[drillSelect.value];
+ function fillOptions(select,label,title,caption,choices){
+  $(label).classList.toggle('hidden',!choices);
+  $(title).textContent=caption??'';
+  select.replaceChildren(...(choices??[]).map(option=>new Option(option.label,option.id)));
+ }
+ fillOptions(positionSelect,'trainingPositionLabel','trainingPositionTitle',drill.position,drill.options);
+ fillOptions(variationSelect,'trainingVariationLabel','trainingVariationTitle',drill.variation,drill.variations);
+ fillGuide($('trainingGuide'),drill.guide);
+}
+
+function changeDrill(){
+ if(!active||!game.training)return;
+ resetInput();
+ game.configure(drillSelect.value,positionSelect.value,variationSelect.value);
+ $('hud').classList.toggle('is-block-drill',game.drill==='block');
+ if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+ updateHUD();
+}
+drillSelect.onchange=()=>{showDrillOptions();changeDrill()};
+positionSelect.onchange=variationSelect.onchange=changeDrill;
+$('trainingStop').onclick=showMenu;
 const progressKey='volley-rino-progress-v1';
 let saved;
 try{saved=JSON.parse(localStorage.getItem(progressKey));}catch{}
@@ -260,23 +311,28 @@ async function start(nextMode){
  }catch{}
 
  try{
-  const [,{Game},{View},{installTacticalPanel}]=await Promise.all([
+  const training=nextMode==='training';
+  const [,engine,{View},{installTacticalPanel}]=await Promise.all([
    new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))),
-   import('./game.js'),import('./view.js'),import('./tactical-debug.js'),
+   training?import('./training.js'):import('./game.js'),import('./view.js'),import('./tactical-debug.js'),
   ]);
   setLoadProgress(15,'Preparando os times');
-  const training=nextMode==='training';
   const stage=fixture??(nextMode==='career'?career[progress.stage]:null);
-  const nextGame=new Game({role:$('role').value,athlete:$('athlete').value,difficulty:stage?.difficulty??$('difficulty').value,
-   quick:stage?true:$('quick').checked,training,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
+  const GameType=training?engine.TrainingGame:engine.Game;
+  const nextGame=new GameType({role:$('role').value,athlete:$('athlete').value,difficulty:stage?.difficulty??$('difficulty').value,
+   quick:stage?true:$('quick').checked,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
   nextGame.xandao=progress.xandao&&isQuickMatch(nextMode,nextGame.rules.quick);
-  if(training){nextGame.rules.server=1;nextGame.serve();}
+  if(training){
+   drillSelect.value=nextGame.drill;
+   showDrillOptions();
+   $('trainingHelp').open=false;
+  }
 
   if(view)await view.prepareMatch(nextGame,reportMatchAssets);
   else{
    view=await View.create($('stage'),nextGame,reportMatchAssets);
    bindCourtInput(view.renderer.domElement);
-   tactics=installTacticalPanel({getGame:()=>game,isActive:()=>active,resetInput:()=>{
+   tactics=installTacticalPanel({getGame:()=>game,isActive:()=>active&&!game?.training,resetInput:()=>{
     touch.reset();game.keys={};game.paused=false;$('pause').classList.add('hidden');
    }});
   }
@@ -302,6 +358,11 @@ async function start(nextMode){
   app.classList.add('is-playing');
   $('menu').classList.add('hidden');
   $('hud').classList.remove('hidden');
+  $('hud').classList.toggle('is-training',training);
+  $('hud').classList.remove('is-block-drill');
+  $('trainingPanel').classList.toggle('hidden',!training);
+  $('restart').textContent=training?'REINICIAR TREINO':'NOVA PARTIDA';
+  $('pauseTouch').setAttribute('aria-label',training?'Pausar treino':'Opções da partida');
   $('pause').classList.add('hidden');
   $('result').classList.add('hidden');
   updateHUD();
@@ -329,7 +390,13 @@ $('career').onclick=()=>start('career');
 $('supercopa').onclick=openSupercopa;
 $('cancelCupPause').onclick=$('cancelCupResult').onclick=()=>cup?.askCancel();
 $('resume').onclick=()=>{game.paused=false;$('pause').classList.add('hidden')};
-$('restart').onclick=$('playAgain').onclick=()=>start(mode);
+$('restart').onclick=()=>{
+ if(!game.training){start(mode);return;}
+ game.paused=false;
+ $('pause').classList.add('hidden');
+ changeDrill();
+};
+$('playAgain').onclick=()=>start(mode);
 $('matchLoader').addEventListener('cancel',event=>event.preventDefault());
 $('back').onclick=$('resultBack').onclick=$('loadBack').onclick=showMenu;
 function showMenu(){
@@ -375,11 +442,12 @@ async function openSupercopa(){
 $('helpBtn').onclick=()=>{touch.reset();$('help').classList.remove('hidden');if(active)game.paused=true};
 $('closeHelp').onclick=()=>{$('help').classList.add('hidden');if(active)game.paused=false};
 
-function canPlay(){return active&&!$('matchLoader').open&&!game.paused&&!game.rules.over&&warmup<=0&&!game.liberoOff&&!game.specialCutIn}
+function canPlay(){return active&&!$('matchLoader').open&&!game.paused&&!game.rules.over&&warmup<=0&&!game.liberoOff&&!game.specialCutIn&&!game.controlled.recoil}
 function setAim(x,y,mobile=false){
  const point=view.pointer(x,y);
  if(!point)return;
- game.aim=mobile?courtAim(point):{x:clamp(point.x,-12,12),z:clamp(point.z,-7,7)};
+ const aim=mobile?courtAim(point):{x:clamp(point.x,-12,12),z:clamp(point.z,-7,7)};
+ game.aim=game.training?game.aimForDrill(aim):aim;
  }
 function beginAim(){
  if(!canPlay())return false;
@@ -396,15 +464,25 @@ function endAim(){
 function togglePause(){if(!active||!$('result').classList.contains('hidden'))return;game.paused=!game.paused;$('pause').classList.toggle('hidden',!game.paused)}
 function moveAim(x,y,dt){
  const angle=game.cameraYaw||0;
- game.aim=courtAim({
+ const aim=courtAim({
   x:game.aim.x+(-y*Math.cos(angle)+x*Math.sin(angle))*18*dt,
   z:game.aim.z+(y*Math.sin(angle)+x*Math.cos(angle))*18*dt,
  });
+ game.aim=game.training?game.aimForDrill(aim):aim;
  }
 const touch=installTouchControls({stick:$('joystick'),knob:$('joystickKnob'),attack:$('attackTouch'),
  aimKnob:$('aimKnob'),jump:$('jumpTouch'),pause:$('pauseTouch'),canPlay,
  move:(x,y)=>{if(game)game.touchMove={x,y}},aim:moveAim,beginAim,endAim,cancelAim,onJump:()=>game.special(),onPause:togglePause});
-window.addEventListener('keydown',e=>{if(!active||document.querySelector('dialog[open]'))return;let k=e.key.toLowerCase();game.keys[k]=true;const interactive=e.target instanceof Element&&e.target.closest('button,select,input');if(k==='escape'||(k===' '&&!interactive))e.preventDefault();if(e.repeat)return;if(k===' '&&canPlay()&&!interactive)game.special();if(k==='escape'){touch.reset();togglePause()}});
+window.addEventListener('keydown',event=>{
+ if(!active||document.querySelector('dialog[open]'))return;
+ const key=event.key.toLowerCase();
+ const interactive=event.target instanceof Element&&event.target.closest('button,select,input,summary');
+ if(!interactive)game.keys[key]=true;
+ if(key==='escape'||(key===' '&&!interactive))event.preventDefault();
+ if(event.repeat)return;
+ if(key===' '&&canPlay()&&!interactive)game.special();
+ if(key==='escape'){resetInput();togglePause();}
+});
 window.addEventListener('keyup',e=>{if(game)game.keys[e.key.toLowerCase()]=false});
 function resetInput(){if(game)game.keys={};touch.reset()}
 window.addEventListener('blur',resetInput);
@@ -439,23 +517,33 @@ function updateHUD(){
  $('serve').textContent='● SAQUE '+game.teams[rules.server].shortName.toUpperCase();
  $('touches').textContent=rules.touches+' / 3 TOQUES';
  $('rotation').textContent='ROTAÇÃO '+rotations[rules.rotation[0]].name;
- const message=warmup>0?`Aquecimento · ${Math.ceil(warmup)} s`:rules.over?'Fim de jogo':game.awaitUserServe?'Seu saque':game.message;
+ const message=warmup>0?`Aquecimento · ${Math.ceil(warmup)} s`:rules.over?'Fim de jogo':game.message;
  if($('message').textContent!==message)$('message').textContent=message;
  const hud=$('hud');
  if(rules.over&&!hud.classList.contains('is-ended'))touch.reset();
  hud.classList.toggle('is-ended',rules.over);
  $('playAgain').classList.toggle('hidden',!rules.over);
- $('hint').textContent=matchHint();
+ const hint=matchHint();
+ if($('hint').textContent!==hint)$('hint').textContent=hint;
+ const jump=$('jumpTouch');
+ const jumpLabel=game.awaitUserServe&&!game.serveToss?'LANÇAR':'PULAR';
+ if(jump.textContent!==jumpLabel){
+  jump.textContent=jumpLabel;
+  jump.setAttribute('aria-label',jumpLabel==='LANÇAR'?'Lançar a bola para o saque':'Pular ou mergulhar');
+ }
 }
 
 function matchHint(){
  if(game.rules.over||warmup>0)return '';
  if(game.liberoOff)return 'AGUARDE O RETORNO DO LÍBERO';
+ if(game.controlled.recoil)return 'RECUPERANDO DO IMPACTO';
+ if(game.stage==='attack-pass')return 'ACOMPANHE O PASSE E ABRA A PASSADA';
+ if(game.drill==='block')return touchLayout.matches?'ALINHE NA REDE · TOQUE EM PULAR':'ALINHE NA REDE · ESPAÇO PARA BLOQUEAR';
  if(touchLayout.matches){
-  if(game.awaitUserServe)return 'TOQUE PARA SACAR · USE PULAR PARA SAQUE VIAGEM';
+  if(game.awaitUserServe)return game.serveToss?'PULAR PARA ALCANÇAR · TOCAR PARA BATER':'TOQUE PARA SACAR · LANCE PARA O SAQUE VIAGEM';
   return 'TOQUE PARA BATER · ARRASTE PARA MIRAR';
  }
- if(game.awaitUserServe)return 'CLIQUE PARA SACAR · ESPAÇO PARA SALTAR';
+ if(game.awaitUserServe)return game.serveToss?'ESPAÇO PARA SALTAR · CLIQUE AO ALCANÇAR A BOLA':'CLIQUE PARA SACAR · ESPAÇO PARA LANÇAR';
  if(!game.ball.live)return 'AGUARDE O SAQUE';
  const distance=Math.hypot(game.controlled.x-game.ball.x,game.controlled.z-game.ball.z);
  return distance<1.15?'CLIQUE PARA TOCAR':'APROXIME-SE DA BOLA';
@@ -467,6 +555,9 @@ function updateCutIn(){
  const panel=$('superCutIn');
  panel.classList.toggle('hidden',!cutIn);
  if(cutIn&&cutIn!==displayedCutIn){
+  const title=cutIn.kind==='serve'?'SAQUE ESPECIAL AZUL':'ATAQUE ESPECIAL';
+  $('superTitle').textContent=title;
+  panel.setAttribute('aria-label',title);
   const athlete=athleteById(game.players[cutIn.playerId].athleteId);
   const face=ultraFaces.get(athlete?.id);
   const portrait=$('superPortrait');
@@ -474,7 +565,7 @@ function updateCutIn(){
   if(face?.url){
    portrait.style.backgroundImage='url('+face.url+')';
    portrait.style.backgroundPosition=face.x+'% '+face.y+'%';
-   portrait.setAttribute('aria-label',athlete.name+' no momento da cortada especial');
+   portrait.setAttribute('aria-label',athlete.name+' · '+title.toLowerCase());
   }
   panel.style.setProperty('--cut-in-time',cutIn.duration+'s');
  }
