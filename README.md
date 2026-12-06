@@ -4,22 +4,54 @@ Protótipo de vôlei de quadra para navegador, com quadra 3D em perspectiva vist
 
 ## Executar localmente
 
-Requisitos: Node.js 20 e npm. Na pasta do projeto:
+Requisitos: Git, Node.js 24 LTS (ou 22.12+) e npm. A versão recomendada está em `.nvmrc`. Na pasta do projeto:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Abra o endereço local exibido no terminal. Para verificar e gerar a versão de produção:
+Abra http://127.0.0.1:5173. Ao salvar os arquivos, o Vite atualiza a página local automaticamente. Mantenha o terminal do servidor aberto enquanto estiver desenvolvendo. Para verificar e gerar a versão de produção:
 
 ```sh
-npm test
-npm run build
-npm run dev
+npm run check
+npm run preview
 ```
 
-O diretório `dist/` contém os arquivos estáticos. A configuração de GitHub Actions inclui publicação no Pages; no repositório, configure **Settings → Pages → Source: GitHub Actions**.
+O diretório `dist/` contém os arquivos estáticos. `npm run preview` serve esse build para conferência; use `npm run dev` durante a edição.
+
+### Atualizar o código local
+
+Antes de começar novas alterações, com o trabalho anterior salvo em commits:
+
+```sh
+npm run sync
+npm ci
+```
+
+O comando de sincronização usa `git pull --ff-only`: se houver históricos divergentes, ele para para permitir a revisão.
+
+### Enviar alterações e publicar no GitHub Pages
+
+O repositório remoto é https://github.com/GuilhermePLeonel/volley-pixel-arena. O site público é https://guilhermepleonel.github.io/volley-pixel-arena/.
+
+Depois de editar e conferir o jogo localmente, revise os arquivos e crie um commit na branch `main`:
+
+```sh
+git status
+git diff
+git add README.md
+git commit -m "Descreva a alteração realizada"
+npm run publicar
+```
+
+No exemplo, `git add README.md` inclui somente o README. Substitua pelo nome de cada arquivo que deseja enviar. Não inclua senhas, tokens, `node_modules/` ou `dist/`.
+
+`npm run publicar` exige a branch `main` e todas as alterações salvas em commits. Ele verifica se há novidades no remoto, executa os testes, gera o build e envia os commits ao GitHub. A cada push na `main`, o workflow `.github/workflows/pages.yml` valida e publica automaticamente no Pages. A publicação termina quando o workflow ficar verde em https://github.com/GuilhermePLeonel/volley-pixel-arena/actions. No repositório, **Settings → Pages → Source** deve estar em **GitHub Actions**.
+
+As alterações locais aparecem ao salvar. No site público, elas aparecem depois do envio e da conclusão da publicação. Atualize a página no navegador para carregar a nova versão.
+
+O destino de publicação deste repositório é o GitHub Pages.
 
 ## Como jogar
 
