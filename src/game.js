@@ -55,7 +55,7 @@ export class Game{
    }
   }
  }
- serve({announce=true}={}){
+ serve(){
   this.setTarget=null;this.serveFlight=false;this.flight=null;this.firstAttackTeam=null;
   this.serveToss=false;
   this.groundBounce=null;
@@ -82,7 +82,6 @@ export class Game{
   this.awaitUserServe=server===this.controlled&&!this.liberoOff;
   this.timer=1.5;
   this.message=this.awaitUserServe?'Seu saque · bata parado ou lance a bola':team===0?'Seu time vai sacar':'Saque adversário';
-  if(announce)this.notify('whistle');
  }
  trackFlight(kind,p,target){
   const b=this.ball;
@@ -581,7 +580,7 @@ export class Game{
   if(ball.live)this.updateBall(dt);
  }
  resumePlay(){
-  if(this.rallyEnded)this.serve({announce:false});
+  if(this.rallyEnded)this.serve();
   else this.doServe();
  }
  updateBots(dt){updateAI(this,dt)}

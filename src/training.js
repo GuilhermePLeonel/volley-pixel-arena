@@ -44,7 +44,7 @@ export class TrainingGame extends Game{
   this.rules.server=opponent?1:0;
   // Keep the regular sprite IDs and lineups. Inactive players cannot take part in a drill.
   this.controlled=this.originalPlayer;
-  super.serve({announce:false});
+  super.serve();
   this.liberoOff=false;
   for(const p of this.players)p.inactive=true;
   const home=this.players.slice(0,6);

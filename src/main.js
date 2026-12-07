@@ -6,7 +6,7 @@ import './style.css';
 import {rotations} from './tactics.js';
 import {clamp} from './physics.js';
 import {courtAim,installTouchControls} from './touch-controls.js';
-import {playExplosion,playWhistle,whistleDuration} from './audio.js';
+import {playExplosion} from './audio.js';
 import {playVictory,victoryMarkup} from './celebration.js';
 import {athletesForRole,athleteById} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
@@ -103,7 +103,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  </div>
 </dialog>`;
 let game,view,tactics,cup;
-let active=false,loading=false,audio=null,startTimer;
+let active=false,loading=false,audio=null;
 function unlockAudio(){
  try{
   if(!audio&&typeof AudioContext==='function')audio=new AudioContext();
@@ -119,12 +119,8 @@ function sound(type,position){
   return;
  }
  if(!audio)return;
- if(type==='point'||type==='whistle'){
-  playWhistle(audio);
-  return;
- }
  const tone=audio.createOscillator(),gain=audio.createGain();
- const frequency={hit:190,pass:300,serve:240,net:120,jump:200,block:145}[type]??200;
+ const frequency={hit:190,pass:300,serve:240,point:520,net:120,jump:200,block:145}[type]??200;
  const start=audio.currentTime;
  tone.type='triangle';
  tone.frequency.setValueAtTime(frequency,start);
@@ -409,16 +405,13 @@ async function start(nextMode){
   $('result').classList.add('hidden');
   updateHUD();
   setLoadProgress(100,'Quadra pronta');
-  if(training){
-   beginPlay();
-   sound('whistle');
-  }else{
+  if(training)beginPlay();
+  else{
    loader.classList.add('is-ready');
    $('loadTitle').textContent='Quadra pronta';
    $('loadStatus').classList.add('hidden');
    $('loadRetry').classList.add('hidden');
    $('loadStart').classList.remove('hidden');
-   $('loadStart').disabled=false;
    $('loadActions').classList.remove('hidden');
    $('loadStart').focus();
   }
@@ -449,15 +442,12 @@ $('restart').onclick=()=>{
 $('playAgain').onclick=()=>start(mode);
 $('matchLoader').addEventListener('cancel',event=>event.preventDefault());
 $('loadStart').onclick=()=>{
- if(loading||!active||!$('matchLoader').open||$('loadStart').disabled)return;
- $('loadStart').disabled=true;
+ if(loading||!active||!$('matchLoader').open)return;
  unlockAudio();
- if(audio)playWhistle(audio);
- startTimer=setTimeout(beginPlay,(whistleDuration+.035)*1000);
+ beginPlay();
 };
 $('back').onclick=$('resultBack').onclick=$('loadBack').onclick=showMenu;
 function showMenu(){
- clearTimeout(startTimer);
  $('matchLoader').close();
  cup?.hide();
  closeVictory();
