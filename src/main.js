@@ -6,7 +6,7 @@ import './style.css';
 import {rotations} from './tactics.js';
 import {clamp} from './physics.js';
 import {courtAim,installTouchControls} from './touch-controls.js';
-import {playExplosion} from './audio.js';
+import {playExplosion,playWhistle,whistleDuration} from './audio.js';
 import {playVictory,victoryMarkup} from './celebration.js';
 import {athletesForRole,athleteById} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
@@ -96,14 +96,45 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
    <progress id="loadProgress" max="100" value="0" aria-label="Preparação da partida" aria-describedby="loadDetail"></progress>
   </div>
   <div id="loadActions" class="hidden">
+   <button id="loadStart" class="primary hidden" type="button">COMEÇAR JOGO</button>
    <button id="loadRetry" class="primary" type="button">TENTAR DE NOVO</button>
    <button id="loadBack" class="textbtn" type="button">VOLTAR AO MENU</button>
   </div>
  </div>
 </dialog>`;
 let game,view,tactics,cup;
-let active=false,loading=false,audio=null;
-function sound(type,position){if($('matchLoader').open)return;if(type==='point')view.showCoachReaction(position?.team,game.xandao);if(type==='impact'){view.showImpact(position);if(audio)playExplosion(audio);return}if(!audio)return;let o=audio.createOscillator(),g=audio.createGain();let f={hit:190,pass:300,serve:240,point:520,whistle:900,net:120,jump:200,block:145}[type]||200;o.type=type==='whistle'?'sine':'triangle';o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(f*.65,audio.currentTime+.12);g.gain.setValueAtTime(.025,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.13);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.14)}
+let active=false,loading=false,audio=null,startTimer;
+function unlockAudio(){
+ try{
+  if(!audio&&typeof AudioContext==='function')audio=new AudioContext();
+  audio?.resume().catch(()=>{});
+ }catch{}
+}
+function sound(type,position){
+ if($('matchLoader').open)return;
+ if(type==='point')view.showCoachReaction(position?.team,game.xandao);
+ if(type==='impact'){
+  view.showImpact(position);
+  if(audio)playExplosion(audio);
+  return;
+ }
+ if(!audio)return;
+ if(type==='point'||type==='whistle'){
+  playWhistle(audio);
+  return;
+ }
+ const tone=audio.createOscillator(),gain=audio.createGain();
+ const frequency={hit:190,pass:300,serve:240,net:120,jump:200,block:145}[type]??200;
+ const start=audio.currentTime;
+ tone.type='triangle';
+ tone.frequency.setValueAtTime(frequency,start);
+ tone.frequency.exponentialRampToValueAtTime(frequency*.65,start+.12);
+ gain.gain.setValueAtTime(.025,start);
+ gain.gain.exponentialRampToValueAtTime(.001,start+.13);
+ tone.connect(gain).connect(audio.destination);
+ tone.start(start);
+ tone.stop(start+.14);
+}
 const $=id=>document.getElementById(id);
 const drillSelect=$('trainingDrill'),positionSelect=$('trainingPosition'),variationSelect=$('trainingVariation');
 drillSelect.replaceChildren(...Object.entries(drills).map(([id,drill])=>new Option(drill.label,id)));
@@ -294,6 +325,14 @@ function reportMatchAssets(ready,total){
  setLoadProgress(value,detail);
 }
 
+function beginPlay(){
+ $('matchLoader').close();
+ if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+ last=performance.now();
+ acc=0;
+ requestAnimationFrame(frame);
+}
+
 async function start(nextMode){
  if(loading)return;
  if(nextMode==='career'&&progress.stage===career.length){showPodium();return;}
@@ -301,18 +340,17 @@ async function start(nextMode){
  if(nextMode==='supercopa'&&!fixture)return;
  loading=true;
  const loader=$('matchLoader');
+ loader.classList.remove('is-ready');
  $('loadTitle').textContent='Preparando a quadra';
  $('loadStatus').classList.remove('hidden');
  $('loadActions').classList.add('hidden');
+ $('loadStart').classList.add('hidden');
  setLoadProgress(0,'Carregando o jogo');
  if(!loader.open)loader.showModal();
  $('loadTitle').focus();
  closeVictory();
  touch.reset();
- try{
-  if(!audio&&typeof AudioContext==='function')audio=new AudioContext();
-  audio?.resume().catch(()=>{});
- }catch{}
+ unlockAudio();
 
  try{
   const training=nextMode==='training';
@@ -371,16 +409,24 @@ async function start(nextMode){
   $('result').classList.add('hidden');
   updateHUD();
   setLoadProgress(100,'Quadra pronta');
-  loader.close();
-  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
-  sound('whistle');
-  last=performance.now();
-  acc=0;
-  requestAnimationFrame(frame);
+  if(training){
+   beginPlay();
+   sound('whistle');
+  }else{
+   loader.classList.add('is-ready');
+   $('loadTitle').textContent='Quadra pronta';
+   $('loadStatus').classList.add('hidden');
+   $('loadRetry').classList.add('hidden');
+   $('loadStart').classList.remove('hidden');
+   $('loadStart').disabled=false;
+   $('loadActions').classList.remove('hidden');
+   $('loadStart').focus();
+  }
  }catch(error){
   console.error('Erro ao preparar a partida',error);
   $('loadTitle').textContent='Não foi possível carregar a partida';
   $('loadStatus').classList.add('hidden');
+  $('loadRetry').classList.remove('hidden');
   $('loadActions').classList.remove('hidden');
   $('loadRetry').onclick=()=>start(nextMode);
   $('loadRetry').focus();
@@ -402,8 +448,16 @@ $('restart').onclick=()=>{
 };
 $('playAgain').onclick=()=>start(mode);
 $('matchLoader').addEventListener('cancel',event=>event.preventDefault());
+$('loadStart').onclick=()=>{
+ if(loading||!active||!$('matchLoader').open||$('loadStart').disabled)return;
+ $('loadStart').disabled=true;
+ unlockAudio();
+ if(audio)playWhistle(audio);
+ startTimer=setTimeout(beginPlay,(whistleDuration+.035)*1000);
+};
 $('back').onclick=$('resultBack').onclick=$('loadBack').onclick=showMenu;
 function showMenu(){
+ clearTimeout(startTimer);
  $('matchLoader').close();
  cup?.hide();
  closeVictory();

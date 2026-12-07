@@ -1,4 +1,4 @@
-import {clamp,clampPlayerX,dist,launch,shotDuration,shotGravity,stepBall,MAX_SPIKE_SPEED} from './physics.js';
+import {clamp,clampPlayerX,dist,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,MAX_SPIKE_SPEED} from './physics.js';
 import {Rules} from './rules.js';
 import {makePlayers,updateAI,chooseAIAttackTarget} from './ai.js';
 import {attackOption,isFront,legalReception,officialZone,orient,receptionFormation,rotations,serverIndex,servingFormation,settingZone} from './tactics.js';
@@ -16,11 +16,19 @@ const runUpDuration=.15;
 const cutInDuration=1.65;
 const specialSpikeSpeed=MAX_SPIKE_SPEED*1.45;
 const spikeNetClearance=2.86;
+const serveNetClearance=2.83;
+const attackAimArc=7;
+const serveAimArc=10;
 const serviceLine=9;
 const recoilDistance=2.6;
 const recoilSlide=.5;
 const recoilDuration=recoilSlide+.3;
 const spinByTouch={serve:2.5,attack:3.8,block:2.8,set:1.6,pass:1.7};
+
+function opponentAim(target,direction,{distance,height,netHeight,arc}){
+ const minimum=clamp(minimumLandingDepth({distance,height,landingHeight:groundHeight,netHeight,arc}),.5,9);
+ return {x:direction*clamp(direction*target.x,minimum,9),z:clamp(target.z,-4.5,4.5)};
+}
 
 export class Game{
  constructor(options,notify){this.options=options;this.notify=notify;this.rules=new Rules(options.quick);this.players=makePlayers();
@@ -103,15 +111,20 @@ export class Game{
   launch(this.ball,target,duration);
   this.message='Simulação · ataque adversário P'+zone;
  }
- planServeShot(target,power,{jumping=false,strong=false,special=false}={},origin=this.ball){
+ planServeShot(target,power,{jumping=false,strong=false,special=false,limitAim=false}={},origin=this.ball){
+  const direction=this.rules.server?-1:1;
+  if(limitAim)target=opponentAim(target,direction,{
+   distance:Math.max(-origin.x*direction,-this.controlled.x*direction),height:origin.y,
+   netHeight:serveNetClearance,arc:serveAimArc,
+  });
   const x=this.rules.server?Math.min(-.5,target.x):Math.max(.5,target.x);
-  const destination={x,z:target.z,y:.35};
+  const destination={x,z:target.z,y:limitAim?groundHeight:.35};
   const gravity=special?36:strong?26:jumping?16:9.8;
   let duration=strong?Math.hypot(x-origin.x,target.z-origin.z)/(MAX_SPIKE_SPEED*(special?2.05:1.55)):
    jumping?1.2-.55*power:1.55-.32*power;
   const fraction=-origin.x/(x-origin.x);
   const baseline=origin.y+(destination.y-origin.y)*fraction;
-  const clearance=(2.83-baseline)/(.5*gravity*fraction*(1-fraction));
+  const clearance=(serveNetClearance-baseline)/(.5*gravity*fraction*(1-fraction));
   if(clearance>0)duration=Math.max(duration,Math.sqrt(clearance));
   return {origin,destination,duration:clamp(duration,.35,2.3),gravity,waypoint:null};
  }
@@ -134,13 +147,13 @@ export class Game{
   const {power,button}=this.touchStyle();
   if(this.awaitUserServe)return this.userServe(this.aim,power);
   if(!this.ball.live)return false;
-  return this.contact(this.controlled,this.aim,power,false,null,button);
+  const target=this.limitedAttackAim(this.nextTouchNumber(),button,this.ball);
+  return this.contact(this.controlled,target,power,false,null,button);
  }
  playerName(player){return player.team===0?athleteById(player.athleteId)?.name:undefined}
  userServe(target,power){
   if(!this.awaitUserServe||this.paused||this.rules.over||this.specialCutIn)return false;
-  const p=this.controlled,b=this.ball;
-  if(this.serveToss&&(dist(p,b)>1.15||b.y<.65||b.y>p.y+2.45)){
+  if(this.serveToss&&!this.canReachServeBall()){
    this.message='Aproxime-se da bola e bata ao alcançá-la';
    return false;
   }
@@ -174,7 +187,7 @@ export class Game{
   this.awaitUserServe=false;this.serveToss=false;this.serveFlight=true;this.firstAttackTeam=receiving;this.hitLock=.25;
   Object.assign(this.rules,{side:team,touches:1,last:server.id,lastTouchTeam:team});
   let shot;
-  if(manual)shot=this.planServeShot(manual.target,manual.power,manual);
+  if(manual)shot=this.planServeShot(manual.target,manual.power,{...manual,limitAim:true});
   else{
    const target=orient(team,5.8+Math.random()*2.05,(Math.random()-.5)*7.15);
    shot=this.planServeShot(target,.38);
@@ -196,18 +209,49 @@ export class Game{
   this.message='Bola lançada · corra, salte e bata';
   this.notify('pass');
  }
- aimValid(){return Math.abs(this.aim.x)<=9&&Math.abs(this.aim.z)<=4.5}
+ aimValid(aim=this.aim){return Math.abs(aim.x)<=9&&Math.abs(aim.z)<=4.5}
+ nextTouchNumber(){
+  return this.rules.side===this.controlled.team?this.rules.touches+1:1;
+ }
+ canReachServeBall(){
+  const p=this.controlled,b=this.ball;
+  return dist(p,b)<=1.15&&b.y>=.65&&b.y<=p.y+2.45;
+ }
+ canReachBall(p){
+  const b=this.ball;
+  return b.live&&(p.team?b.x>=-.05:b.x<=.05)&&dist(p,b)<=1.15&&b.y>=.25&&b.y<=3.35+p.y;
+ }
+ limitedAttackAim(touches,button,origin){
+  const p=this.controlled,direction=p.team?-1:1;
+  const acrossNet=this.aim.x*direction>0;
+  if(p.y<=.2||button===2||(!acrossNet&&touches!==3))return this.aim;
+  const target=acrossNet?this.aim:{x:direction*5,z:this.aim.z};
+  const aim=opponentAim(target,direction,{
+   distance:Math.max(-p.x*direction,-origin.x*direction),height:Math.min(origin.y,p.y+2.35),
+   netHeight:spikeNetClearance,arc:attackAimArc,
+  });
+  return {...aim,landingHeight:groundHeight};
+ }
+ aimedShot(includeOtherTouches=false){
+  const p=this.controlled,{power,button}=this.touchStyle();
+  if(this.awaitUserServe){
+   const origin=this.serveToss&&this.canReachServeBall()?this.ball:{x:p.x,y:1.8+p.y,z:p.z};
+   return this.planServeShot(this.aim,power,{...this.serveStyle(),limitAim:true},origin);
+  }
+  const touches=this.nextTouchNumber();
+  const origin=this.canReachBall(p)?this.ball:{x:p.x,y:2.35+p.y,z:p.z};
+  const target=this.limitedAttackAim(touches,button,origin);
+  if(target===this.aim&&!includeOtherTouches)return null;
+  const contact=target===this.aim?this.ball:origin;
+  return {...this.planShot(p,target,power,touches,button,contact),origin:contact};
+ }
  displayAim(){
-  const p=this.controlled;
-  if(!p||this.awaitUserServe||!this.ball.live||!this.inPowerWindow(p)||
-     Math.abs(this.ball.x)<3||dist(this.ball,p)>1.15||this.aim.x*(p.team?-1:1)<=0)return this.aim;
-  const touches=this.rules.side===p.team?this.rules.touches+1:1;
-  return this.planShot(p,this.aim,1,touches).destination;
+  return this.aimedShot()?.destination??this.aim;
  }
  contact(p,target,power,forced=false,intendedId=null,button=0,setPlan=null){
   const b=this.ball;
   if(this.hitLock>0||p.recoil)return false;
-  if(!b.live||(p.team===0?b.x>.05:b.x<-.05)||dist(p,b)>1.15||b.y>3.35+p.y||b.y<.25){
+  if(!this.canReachBall(p)){
    if(p===this.controlled)this.message='Aproxime-se da bola para tocar';
    return false;
   }
@@ -285,8 +329,8 @@ export class Game{
   return (options.find(a=>a.player.id===intendedId)||
    options.sort((a,b)=>dist(a.option.spot,target)-dist(b.option.spot,target))[0])?.player??null;
  }
- planShot(p,target,power,touches,button=0){
-  const ball=this.ball, direction=p.team?-1:1;
+ planShot(p,target,power,touches,button=0,ball=this.ball){
+  const direction=p.team?-1:1;
   let other=target.x*direction>0;
   if(touches===3&&!other){target={x:direction*5,z:target.z};other=true;}
   const jumping=p.y>.2;
@@ -296,11 +340,12 @@ export class Game{
   const shotKind=other?(attack?'attack':'free'):(touches===1?'pass':'set');
   const kind=blockedAngle?'Ataque sem ângulo':tip?'Largada':attack?'Ataque':
    other?'Bola enviada':touches===1?'Recepção':'Levantamento';
-  const destination={x:target.x,z:target.z,y:other?.3:1.35};
+  const destination={x:target.x,z:target.z,y:other?(target.landingHeight??.3):1.35};
   const backCourtAttack=attack&&power>=1&&ball.x*direction<=-3;
   if(backCourtAttack){
-   const clearance=ball.y-spikeNetClearance;
-   const minimumDepth=clearance>0?Math.abs(ball.x)*(spikeNetClearance-groundHeight)/clearance:Infinity;
+   const minimumDepth=minimumLandingDepth({
+    distance:Math.abs(ball.x),height:ball.y,landingHeight:groundHeight,netHeight:spikeNetClearance,
+   });
    if(minimumDepth>9&&Math.abs(target.x)<minimumDepth)power=.65;
    else{
     destination.x=direction*Math.max(Math.abs(target.x),minimumDepth);
@@ -335,13 +380,7 @@ export class Game{
  }
  previewShot(){
   if(!this.touchAiming||(!this.awaitUserServe&&!this.ball.live))return null;
-  const {power,button}=this.touchStyle();
-  if(this.awaitUserServe){
-   const {x,y,z}=this.controlled;
-   return this.planServeShot(this.aim,power,this.serveStyle(),this.serveToss?this.ball:{x,y:1.8+y,z});
-  }
-  const touches=this.rules.side===this.controlled.team?this.rules.touches+1:1;
-  return this.planShot(this.controlled,this.aim,power,touches,button);
+  return this.aimedShot(true);
  }
  aiHit(p){
   const {rules,ball}=this, team=p.team, n=rules.side===team?rules.touches:0;
@@ -542,7 +581,7 @@ export class Game{
   if(ball.live)this.updateBall(dt);
  }
  resumePlay(){
-  if(this.rallyEnded)this.serve();
+  if(this.rallyEnded)this.serve({announce:false});
   else this.doServe();
  }
  updateBots(dt){updateAI(this,dt)}
@@ -637,7 +676,7 @@ export class Game{
    }
   }
   if(b.y<=groundHeight){
-   if(b.comet&&oldY>groundHeight){
+   if((b.comet||this.flight?.target?.y===groundHeight)&&oldY>groundHeight){
     const fraction=(oldY-groundHeight)/(oldY-b.y);
     b.x=oldX+(b.x-oldX)*fraction;
     b.z=oldZ+(b.z-oldZ)*fraction;

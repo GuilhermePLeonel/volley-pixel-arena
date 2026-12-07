@@ -61,6 +61,18 @@ test('o ponto final é marcado uma vez e a bola termina três quiques decrescent
  assert.deepEqual([g.ball.x,g.ball.z],position);
 });
 
+test('cada equipe emite um evento de ponto e a preparação seguinte não repete o apito',()=>{
+ const events=[],g=makeGame('Ponteiro',(event,data)=>events.push([event,data?.team]));
+ events.length=0;
+ for(const team of [0,1]){
+  g.ball.live=true;
+  g.point(team,'Bola no chão');
+  g.resumePlay();
+ }
+ assert.deepEqual(g.rules.points,[1,1]);
+ assert.deepEqual(events,[['point',0],['point',1]]);
+});
+
 test('a formação volta a encarar a rede e o saque usa sua pose própria',()=>{
  const g=makeGame('Levantador');
  for(const player of g.players){player.spriteBack=player.team===1;player.spriteMirror=true;}

@@ -667,6 +667,17 @@ body:has(.menu.hidden) .top-right :is(.live-dot,.venue,.divider) {display:none}
  color:var(--text);
 }
 #matchLoader[open] {display:grid;place-items:center}
+#matchLoader.is-ready {
+ width:min(430px,calc(100% - 32px));
+ height:fit-content;
+ margin:auto;
+ padding:clamp(18px,5vmin,32px);
+ border:1px solid #ff8a3066;
+ background:radial-gradient(ellipse at 50% 20%,#38261e,#171414 78%);
+}
+#matchLoader.is-ready::backdrop {background:#0b0808b8}
+#loadStart {min-width:min(220px,100%)}
+#loadStart:disabled {opacity:.7;cursor:default}
 .loading-panel {width:min(500px,100%);text-align:center}
 .loading-panel img {display:block;width:clamp(64px,15vmin,96px);height:auto;margin-inline:auto}
 .loading-panel h2 {margin:18px 0 20px;font-size:clamp(34px,6vmin,56px);line-height:1}

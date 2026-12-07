@@ -450,7 +450,7 @@ export class View{
   this.updateBallSprite(game);
   const aim=game.displayAim();
   this.aim.position.set(aim.x,.1,aim.z);
-  this.aim.material.color.set(game.aimValid()?0xfff4e7:0xff7a70);
+  this.aim.material.color.set(game.aimValid(aim)?0xfff4e7:0xff7a70);
   this.updateShotPreview(game);
   this.updateSetIndicator(game);
   this.tacticalOverlay.update(game);
