@@ -7,6 +7,7 @@ import {partyMarkup,playParty} from './party-view.js';
 import {churchMarkup} from './church.js';
 import {encounterStep,rollEncounter} from './battle.js';
 import {battleMarkup,playBattle} from './battle-view.js';
+import championArt from '../assets/supercopa/campeoes-supercopa.webp';
 
 export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
  let storage;
@@ -18,7 +19,7 @@ export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
  root.setAttribute('aria-labelledby','cupTitle');
  root.innerHTML=`<div class="cup-content">
   <header class="cup-header">
-   <h1 id="cupTitle">SUPERCOPA</h1>
+   <h1 id="cupTitle" tabindex="-1">SUPERCOPA</h1>
    <div class="cup-header-actions">
     <button class="secondary cup-back" type="button">VOLTAR AO MENU</button>
     <button class="secondary cup-cancel" type="button">CANCELAR SUPERCOPA</button>
@@ -265,10 +266,19 @@ export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
  }
 
  function mountChampion(){
-  changeScene(`<div class="cup-champion"><h2>Campeões da Supercopa</h2>
-   <p>O Rino Finanças venceu nas quatro quadras de Vassouras.</p>
-   <button type="button" class="primary cup-action">NOVA SUPERCOPA</button>
-   <button type="button" class="secondary cup-duel-replay" data-explore>EXPLORAR VASSOURAS</button></div>`);
+  changeScene(`<div class="cup-layout cup-win">
+   <div class="cup-screen cup-win-art">
+    <img src="${championArt}" width="1200" height="800"
+     alt="A delegação do Rino canta e brinda ao troféu dentro do ônibus durante a descida noturna da serra.">
+   </div>
+   <aside class="cup-panel">
+    <h2>Rino Finanças</h2>
+    <p>Vitória nas quatro quadras de Vassouras.</p>
+    <button type="button" class="primary cup-action">NOVA SUPERCOPA</button>
+    <button type="button" class="secondary cup-duel-replay" data-explore>EXPLORAR VASSOURAS</button>
+   </aside>
+  </div>`,'Campeões da Supercopa');
+  root.scrollTop=0;
   by('.cup-action').onclick=()=>{
    const beaten=state.sofiaBeaten===true;
    state={...newTournament(),...(beaten?{sofiaBeaten:true}:{})};
@@ -277,12 +287,16 @@ export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
    open();
   };
   by('[data-explore]').onclick=mountTown;
-  by('.cup-action').focus({preventScroll:true});
+  by('#cupTitle').focus({preventScroll:true});
  }
 
  return {
   open,hide,askCancel,
   fixture:()=>currentFixture(state),
-  record(won){state=matchOutcome(state,won);save();},
+  record(won){
+   state=matchOutcome(state,won);
+   save();
+   return state.phase==='champion';
+  },
  };
 }

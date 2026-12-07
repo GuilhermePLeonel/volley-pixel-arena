@@ -148,6 +148,9 @@
 .cup-duel-replay {width:100%;margin-top:8px;padding-block:10px}
 .cup-duel-replay:disabled {opacity:.52;cursor:default}
 .cup-champion {margin:28px auto 0;padding:28px;width:min(520px,100%);background:#211c1d;border:1px solid #a47553;text-align:center}
+.cup-win-art {border-color:#b87a49}
+.cup-win-art img {display:block;width:100%;height:auto;image-rendering:pixelated}
+.cup-win .cup-panel {background:#241b1b;border-color:#8d5d3b}
 .cup-church {width:min(820px,100%,max(500px,calc(150dvh - 305px)));margin-inline:auto}
 .cup-church h2 {
  margin:0 0 8px;
@@ -211,6 +214,8 @@
  .cup-screen {max-height:calc(100dvh - 76px)}
  .cup-screen:not(.cup-party-scene) canvas {max-height:calc(100dvh - 78px);object-fit:contain}
  .cup-party-scene {width:min(100%,calc(150dvh - 114px));max-height:none;justify-self:center}
+ .cup-mode:has(.cup-win) .cup-custom-title {font-size:clamp(25px,4.5vw,44px)}
+ .cup-win-art {width:min(100%,calc(150dvh - 188px));justify-self:center}
  .cup-church {width:min(100%,max(260px,calc(150dvh - 215px)))}
  .cup-church-scene {max-height:none}
  .cup-panel {padding:10px}

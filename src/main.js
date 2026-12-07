@@ -209,7 +209,11 @@ function finishMatch(){
  resultHandled=true;
  const won=game.rules.sets[0]>game.rules.sets[1];
  if(mode==='supercopa'){
-  cup.record(won);
+  if(cup.record(won)){
+   showMenu();
+   openSupercopa();
+   return;
+  }
   showResult(won?'VITÓRIA NA SUPERCOPA':'DERROTA NA SUPERCOPA',
    won?'<p>Partida concluída. Volte ao mapa para continuar.</p>':'<p>A partida continua disponível na entrada do ginásio.</p>',
    'VOLTAR À SUPERCOPA',()=>{
