@@ -140,7 +140,7 @@ test('janela de potência inclui subida e descida sem interromper o salto',()=>{
  assert.ok(powered.some(sample=>sample.velocity<0));
  assert.ok(Math.abs(powered.at(-1).time-powered[0].time-.46)<frame*2);
  assert.notEqual(powered[0].x,powered.at(-1).x);
- assert.ok(highest>2.3&&highest<2.33);
+ assert.ok(Math.abs(highest-1.2*8.6**2/(2*16))<.001);
  assert.equal(maxStill,0);
  assert.equal(p.y,0);
  assert.equal(g.inPowerWindow(),false);

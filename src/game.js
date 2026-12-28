@@ -1,4 +1,4 @@
-import {clamp,clampPlayerX,dist,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,MAX_SPIKE_SPEED} from './physics.js';
+import {clamp,clampPlayerX,dist,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED} from './physics.js';
 import {Rules} from './rules.js';
 import {makePlayers,updateAI,chooseAIAttackTarget} from './ai.js';
 import {attackOption,isFront,legalReception,officialZone,orient,receptionFormation,rotations,serverIndex,servingFormation,settingZone} from './tactics.js';
@@ -8,16 +8,17 @@ import {matchTeams} from './teams.js';
 import {jumpLandingProgress} from './jump-animation.js';
 
 const groundHeight=.24;
-const playerJumpSpeed=8.6;
-const jumpGravity=16;
+// Scaling both the launch speed and gravity increases height without changing jump timing.
+const playerJumpSpeed=8.6*JUMP_HEIGHT_SCALE;
+const jumpGravity=16*JUMP_HEIGHT_SCALE;
 const powerWindowHalf=.23;
 const desktopSpeed=5.2;
 const runUpDuration=.15;
 const cutInDuration=1.65;
 const specialSpikeSpeed=MAX_SPIKE_SPEED*1.45;
-const spikeNetClearance=2.86;
+const netHeight=2.55;
+const spikeNetClearance=netHeight+.02;
 const serveNetClearance=2.83;
-const attackAimArc=7;
 const serveAimArc=10;
 const serviceLine=9;
 const recoilDistance=2.6;
@@ -28,6 +29,11 @@ const spinByTouch={serve:2.5,attack:3.8,block:2.8,set:1.6,pass:1.7};
 function opponentAim(target,direction,{distance,height,netHeight,arc}){
  const minimum=clamp(minimumLandingDepth({distance,height,landingHeight:groundHeight,netHeight,arc}),.5,9);
  return {x:direction*clamp(direction*target.x,minimum,9),z:clamp(target.z,-4.5,4.5)};
+}
+
+function spikeLandingDepth(ball,direction){
+ return minimumLandingDepth({distance:-direction*ball.x,height:ball.y,
+  landingHeight:groundHeight,netHeight:spikeNetClearance});
 }
 
 export class Game{
@@ -78,7 +84,7 @@ export class Game{
   const server=this.players[team*6+serverIndex(this.rules.rotation[team])];
   server.action='serve-ready';
   Object.assign(this.ball,{x:server.x,z:server.z,y:1.8,vx:0,vy:0,vz:0,live:false,comet:false,pendingFault:null,
-   assistTarget:null,targetTeam:1-team,angle:0,spin:0,spinDirection:1});
+   targetTeam:1-team,angle:0,spin:0,spinDirection:1});
   this.awaitUserServe=server===this.controlled&&!this.liberoOff;
   this.timer=1.5;
   this.message=this.awaitUserServe?'Seu saque · bata parado ou lance a bola':team===0?'Seu time vai sacar':'Saque adversário';
@@ -125,7 +131,7 @@ export class Game{
   const baseline=origin.y+(destination.y-origin.y)*fraction;
   const clearance=(serveNetClearance-baseline)/(.5*gravity*fraction*(1-fraction));
   if(clearance>0)duration=Math.max(duration,Math.sqrt(clearance));
-  return {origin,destination,duration:clamp(duration,.35,2.3),gravity,waypoint:null};
+  return {origin,destination,duration:clamp(duration,.35,2.3),gravity};
  }
  inPowerWindow(player=this.controlled){
   return Boolean(player?.attackJump&&player.y>.2&&Math.abs(player.vy)<=jumpGravity*powerWindowHalf);
@@ -146,8 +152,7 @@ export class Game{
   const {power,button}=this.touchStyle();
   if(this.awaitUserServe)return this.userServe(this.aim,power);
   if(!this.ball.live)return false;
-  const target=this.limitedAttackAim(this.nextTouchNumber(),button,this.ball);
-  return this.contact(this.controlled,target,power,false,null,button);
+  return this.contact(this.controlled,this.aim,power,false,null,button);
  }
  playerName(player){return player.team===0?athleteById(player.athleteId)?.name:undefined}
  userServe(target,power){
@@ -181,7 +186,7 @@ export class Game{
   const fault=steppedOutside?{winner:receiving,reason:'Pise atrás da linha e dentro da zona de saque'}:this.serveFault(server,team);
   if(fault){this.point(fault.winner,fault.reason);return;}
   if(!tossed)Object.assign(b,{x:server.x,z:server.z,y:1.8+(manual?server.y:0)});
-  Object.assign(b,{pendingFault:null,assistTarget:null,comet:manual?.strong??false,targetTeam:receiving});
+  Object.assign(b,{pendingFault:null,comet:manual?.strong??false,targetTeam:receiving});
   server.action='serve';server.actionPose='serve';server.actionTime=.55;
   this.awaitUserServe=false;this.serveToss=false;this.serveFlight=true;this.firstAttackTeam=receiving;this.hitLock=.25;
   Object.assign(this.rules,{side:team,touches:1,last:server.id,lastTouchTeam:team});
@@ -220,17 +225,6 @@ export class Game{
   const b=this.ball;
   return b.live&&(p.team?b.x>=-.05:b.x<=.05)&&dist(p,b)<=1.15&&b.y>=.25&&b.y<=3.35+p.y;
  }
- limitedAttackAim(touches,button,origin){
-  const p=this.controlled,direction=p.team?-1:1;
-  const acrossNet=this.aim.x*direction>0;
-  if(p.y<=.2||button===2||(!acrossNet&&touches!==3))return this.aim;
-  const target=acrossNet?this.aim:{x:direction*5,z:this.aim.z};
-  const aim=opponentAim(target,direction,{
-   distance:Math.max(-p.x*direction,-origin.x*direction),height:Math.min(origin.y,p.y+2.35),
-   netHeight:spikeNetClearance,arc:attackAimArc,
-  });
-  return {...aim,landingHeight:groundHeight};
- }
  aimedShot(includeOtherTouches=false){
   const p=this.controlled,{power,button}=this.touchStyle();
   if(this.awaitUserServe){
@@ -238,16 +232,15 @@ export class Game{
    return this.planServeShot(this.aim,power,{...this.serveStyle(),limitAim:true},origin);
   }
   const touches=this.nextTouchNumber();
-  const origin=this.canReachBall(p)?this.ball:{x:p.x,y:2.35+p.y,z:p.z};
-  const target=this.limitedAttackAim(touches,button,origin);
-  if(target===this.aim&&!includeOtherTouches)return null;
-  const contact=target===this.aim?this.ball:origin;
-  return {...this.planShot(p,target,power,touches,button,contact),origin:contact};
+  const aimingSpike=button!==2&&(this.aim.x*(p.team?-1:1)>0||touches===3);
+  if(!aimingSpike&&!includeOtherTouches)return null;
+  const origin=aimingSpike&&!this.canReachBall(p)?{x:p.x,y:2.35+p.y,z:p.z}:this.ball;
+  return {...this.planShot(p,this.aim,power,touches,button,origin),origin};
  }
  displayAim(){
   return this.aimedShot()?.destination??this.aim;
  }
- contact(p,target,power,forced=false,intendedId=null,button=0,setPlan=null){
+ contact(p,target,power,_forced=false,intendedId=null,button=0,setPlan=null){
   const b=this.ball;
   if(this.hitLock>0||p.recoil)return false;
   if(!this.canReachBall(p)){
@@ -258,16 +251,7 @@ export class Game{
   const fault=this.rules.contact(p.team,p.id);
   if(fault){this.point(1-p.team,fault);return false;}
   const shot=this.planShot(p,target,power,this.rules.touches,button);
-  const {other,attack,kind,destination,waypoint,blockedAngle,special}=shot;
-  power=shot.power;
-  if(forced&&attack&&power>=.72&&power<1&&b.y>=2.95&&waypoint===null&&b.x*destination.x<0){
-   const fraction=-b.x/(destination.x-b.x), gravity=12;
-   const clearance=2.87-(b.y+(destination.y-b.y)*fraction);
-   const minimum=clearance>0?Math.sqrt(2*clearance/(gravity*fraction*(1-fraction))):0;
-   const range=Math.hypot(destination.x-b.x,destination.y-b.y,destination.z-b.z);
-   const duration=Math.max(minimum,range/(11+7.1*power),.24);
-   if(duration<shot.duration){shot.gravity=gravity;shot.duration=duration;}
-  }
+  const {other,attack,kind,destination,blockedAngle,special}=shot;
   const rotation=this.rules.rotation[p.team];
   this.setTarget=null;
   if(kind==='Levantamento'){
@@ -292,13 +276,12 @@ export class Game{
   b.pendingFault=other&&aboveNet&&reason?{team:p.team,reason}:null;
   this.liberoOverhand=!other&&kind==='Levantamento'&&p.role==='Líbero'&&frontZone&&b.y>=1.72&&!setPlan?.forearm;
   this.startBlueRecoil(p);
-  b.assistTarget=waypoint&&!blockedAngle?destination:null;
   b.comet=attack&&power>=1;
   this.trackFlight(blockedAngle?'net':setPlan?.kind==='Bola de segurança'?'free':kind==='Largada'?'tip':attack?'attack':other?'free':
    kind==='Levantamento'?'set':'pass',p,destination);
   const chargedImpact={x:b.x,y:b.y,z:b.z};
   this.flight.special=special;
-  launch(b,waypoint||destination,shot.duration,shot.gravity);
+  launch(b,destination,shot.duration,shot.gravity);
   this.serveFlight=false;
   if(other){
    this.teamTactics[p.team].entryIndex=0;
@@ -339,47 +322,39 @@ export class Game{
   const shotKind=other?(attack?'attack':'free'):(touches===1?'pass':'set');
   const kind=blockedAngle?'Ataque sem ângulo':tip?'Largada':attack?'Ataque':
    other?'Bola enviada':touches===1?'Recepção':'Levantamento';
-  const destination={x:target.x,z:target.z,y:other?(target.landingHeight??.3):1.35};
-  const backCourtAttack=attack&&power>=1&&ball.x*direction<=-3;
-  if(backCourtAttack){
-   const minimumDepth=minimumLandingDepth({
-    distance:Math.abs(ball.x),height:ball.y,landingHeight:groundHeight,netHeight:spikeNetClearance,
-   });
-   if(minimumDepth>9&&Math.abs(target.x)<minimumDepth)power=.65;
-   else{
-    destination.x=direction*Math.max(Math.abs(target.x),minimumDepth);
-    destination.y=groundHeight;
-   }
+  const destination={x:target.x,z:target.z,y:other?.3:1.35};
+  if(attack){
+   const minimum=clamp(spikeLandingDepth(ball,direction),.5,9);
+   const depth=direction*target.x;
+   destination.x=direction*(p===this.controlled?clamp(depth,minimum,9):Math.max(depth,minimum));
+   if(p===this.controlled)destination.z=clamp(target.z,-4.5,4.5);
+   destination.y=groundHeight;
   }
   const jumpingAttackFault=p.role==='Líbero'||
    (!isFront(p,this.rules.rotation[p.team])&&Math.abs(p.takeoffX??p.x)<3)||
    (this.rules.side===p.team&&this.liberoOverhand);
   const controlledSpecial=p===this.controlled&&this.inPowerWindow(p)&&p.runningTakeoff;
-  const rivalSpecial=p!==this.controlled&&p.team===1&&p.y>1.25&&Math.abs(p.vy)<jumpGravity*powerWindowHalf;
+  const rivalSpecial=p!==this.controlled&&p.team===1&&p.y>1.25*JUMP_HEIGHT_SCALE&&Math.abs(p.vy)<jumpGravity*powerWindowHalf;
   const special=attack&&power>=1&&(controlledSpecial||rivalSpecial)&&!(ball.y>2.81&&jumpingAttackFault);
-  let waypoint=null;
-  let gravity=shotGravity(shotKind,power);
-  let duration;
+  const gravity=shotGravity(shotKind);
   if(blockedAngle){
    const fraction=-ball.x/(destination.x-ball.x);
-   waypoint={x:direction*.15,y:1.45,z:ball.z+(destination.z-ball.z)*fraction};
-   gravity=9.8;duration=.38;
-  }else{
-   if(attack&&power>=1&&!backCourtAttack&&ball.x*destination.x<0){
-    const fraction=-ball.x/(destination.x-ball.x);
-    const netY=ball.y+(destination.y-ball.y)*fraction;
-    const netZ=ball.z+(destination.z-ball.z)*fraction;
-    if(netY<spikeNetClearance&&Math.abs(netZ)<4.5)waypoint={x:direction*.12,y:2.98,z:netZ};
-   }
-   const next=waypoint||destination;
-   duration=special?Math.hypot(next.x-ball.x,next.y-ball.y,next.z-ball.z)/specialSpikeSpeed:
-    shotDuration(ball,next,shotKind,power);
+   Object.assign(destination,{x:direction*.15,y:1.45,z:ball.z+(destination.z-ball.z)*fraction});
   }
-  return {other,attack,kind,destination,waypoint,duration,gravity,blockedAngle,power,special};
+  const duration=blockedAngle?.38:special?Math.hypot(destination.x-ball.x,destination.y-ball.y,destination.z-ball.z)/specialSpikeSpeed:
+   shotDuration(ball,destination,shotKind,power);
+  return {other,attack,kind,destination,duration,gravity,blockedAngle,special};
  }
  previewShot(){
   if(!this.touchAiming||(!this.awaitUserServe&&!this.ball.live))return null;
-  return this.aimedShot(true);
+  const shot=this.aimedShot(true);
+  const {origin,destination}=shot;
+  if(!shot.attack||origin.x*destination.x>=0)return shot;
+  const fraction=-origin.x/(destination.x-origin.x);
+  const y=origin.y+(destination.y-origin.y)*fraction;
+  const z=origin.z+(destination.z-origin.z)*fraction;
+  if(y<netHeight||Math.abs(z)>=4.5)shot.previewEnd={x:0,y,z};
+  return shot;
  }
  aiHit(p){
   const {rules,ball}=this, team=p.team, n=rules.side===team?rules.touches:0;
@@ -407,7 +382,7 @@ export class Game{
   const target=this.aiAttackAim(team);
   const strongChance=this.difficulty==='Muito difícil'?.43:this.difficulty==='Fácil'?.09:this.difficulty==='Difícil'?.32:.24;
   const power=Math.random()<strongChance?1:.68+Math.random()*.27;
-  if(ball.y<1.75||p.role==='Líbero'||!isFront(p,rules.rotation[team])&&
+  if(spikeLandingDepth(ball,team?-1:1)>9||p.role==='Líbero'||!isFront(p,rules.rotation[team])&&
      Math.abs(p.y>.01?(p.takeoffX??p.x):p.x)<3&&ball.y>2.81){
    const safe={kind:'Bola de segurança'};
    return this.contact(p,{...target,x:team?-6.6:6.6},.24,true,null,2,safe);
@@ -437,10 +412,8 @@ export class Game{
   const defender=blockers.reduce((a,b)=>Math.abs(a.z-crossZ)<Math.abs(b.z-crossZ)?a:b);
   const direction=attackingTeam?1:-1, b=this.ball;
   const pace=Math.hypot(b.vx,b.vz);
-  // At the net, use the remaining leg of a shot that was adjusted to clear the tape.
-  const beyondNet=b.assistTarget;
-  this.startBlueRecoil(defender,beyondNet?.x??b.vx,beyondNet?beyondNet.z-crossZ:b.vz);
-  Object.assign(b,{x:direction*.035,y:crossY,z:crossZ,comet:false,pendingFault:null,assistTarget:null,
+  this.startBlueRecoil(defender);
+  Object.assign(b,{x:direction*.035,y:crossY,z:crossZ,comet:false,pendingFault:null,
    targetTeam:attackingTeam});
   const destination={x:direction*clamp(2.75+pace*.12,2.75,4.8),y:.34,z:clamp(crossZ+b.vz*.13,-4.35,4.35)};
   this.trackFlight('block',defender,destination);
@@ -451,9 +424,10 @@ export class Game{
   this.message='Bloqueio · bola em jogo';this.notify('block');
   return true;
  }
- startBlueRecoil(player,vx=this.ball.vx,vz=this.ball.vz){
+ startBlueRecoil(player){
   const flight=this.flight;
   if(!flight?.special||flight.team===player.team||!['attack','serve'].includes(flight.kind))return;
+  const {vx,vz}=this.ball;
   const speed=Math.hypot(vx,vz);
   if(!speed)return;
   const dx=vx/speed,dz=vz/speed;
@@ -519,7 +493,7 @@ export class Game{
   p.runUp=0;
   p.attackJump=!libero;
   p.jumpProgress=libero?null:0;
-  p.vy=libero?3.2:playerJumpSpeed;
+  p.vy=libero?3.2*JUMP_HEIGHT_SCALE:playerJumpSpeed;
   const holdingServe=this.awaitUserServe&&!this.serveToss;
   p.action=holdingServe?'serve-ready':libero?'Mergulho':'Salto';
   p.actionPose=holdingServe?'serve-ready':libero?'dive':'jump';
@@ -652,13 +626,13 @@ export class Game{
    if(Math.abs(crossZ)>=4.5){
     this.notify('net');this.point(1-side,'Bola fora das antenas');return;
    }
-   if(crossY<2.55){
+   if(crossY<netHeight){
     this.notify('net');
     if(this.serveFlight||this.rules.side===side&&this.rules.touches>=3){
      this.point(1-side,this.serveFlight?'Saque na rede':'Terceiro toque na rede');return;
     }
     Object.assign(b,{x:oldX,vx:b.vx*-.35,vy:Math.max(2.6,Math.abs(b.vy)*.4),gravity:9.8,
-     assistTarget:null,comet:false,pendingFault:null,targetTeam:side});
+     comet:false,pendingFault:null,targetTeam:side});
     this.setTarget=null;
     if(this.flight)this.flight.kind='net';
     this.message='Bola na rede · ainda pode recuperar';
@@ -668,10 +642,6 @@ export class Game{
      this.point(1-team,reason);return;
     }
     if(this.tryBlock(side,crossY,crossZ))return;
-    if(b.assistTarget){
-     const dest=b.assistTarget;b.assistTarget=null;
-     launch(b,dest,Math.hypot(dest.x-b.x,dest.y-b.y,dest.z-b.z)/(this.flight?.special?specialSpikeSpeed:MAX_SPIKE_SPEED),0);
-    }
    }
   }
   if(b.y<=groundHeight){

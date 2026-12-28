@@ -131,7 +131,7 @@ export class TrainingGame extends Game{
   const attacker=own?this.controlled:this.drillAttacker;
   const sign=own?-1:1;
   const duration=this.drillVariation==='high'?1.86:this.drillVariation==='quick'?1.06:lane.time;
-  const height=own?(lane.x>3?3.95:3.15):(lane.x>3?3.65:3.45);
+  const height=lane.x>3?3.95:own?3.15:3.45;
   const target={x:sign*lane.x,y:height,z:-sign*lane.z};
   this.feed(this.players[own?0:6],target,duration,'set',2);
   this.setTarget={team:attacker.team,playerId:attacker.id,x:target.x,z:target.z,time:this.clock+duration};
@@ -161,7 +161,7 @@ export class TrainingGame extends Game{
   const controlled=player===this.controlled;
   if(controlled){
    target=this.aimForDrill(target);
-   if(this.drill==='set')setPlan={height:2.55,time:1.58};
+   if(this.drill==='set')setPlan={height:Math.abs(target.x)>3?3.95:3.35,time:1.58};
   }
   const hit=super.contact(player,target,power,forced,intendedId,button,setPlan);
   if(!hit||!controlled)return hit;

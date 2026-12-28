@@ -16,38 +16,43 @@ test('ângulo forte do fundo usa a altura da bola e a distância da rede nos doi
    Object.assign(g.ball,{x:-distance*sign,y:4.6,z:0,live:true});
    p.x=g.ball.x;
    const shot=g.planShot(p,g.aim,1,3);
-   assert.equal(shot.waypoint,null);
-   assert.equal(shot.power,1);
+   assert.equal(shot.gravity,0);
    const depth=Math.abs(shot.destination.x);
    assert.ok(depth>lastDepth&&depth<=9);
    const netHeight=g.ball.y+(shot.destination.y-g.ball.y)*distance/(distance+depth);
-   assert.ok(Math.abs(netHeight-2.86)<1e-9);
+   assert.ok(netHeight>2.55&&netHeight<2.6);
    assert.equal(shot.destination.z,g.aim.z);
    lastDepth=depth;
   }
   g.ball.y=3.3;
-  const fallback=g.planShot(p,g.aim,1,3);
-  assert.equal(fallback.power,.65);
-  assert.deepEqual(fallback.destination,{...g.aim,y:.3});
-  assert.ok(fallback.gravity>0);
-  assert.deepEqual(g.planShot(p,g.aim,.65,3).destination,fallback.destination);
+  const limited=g.planShot(p,g.aim,1,3);
+  assert.equal(limited.destination.x,9*sign);
+  assert.equal(limited.gravity,0);
+  assert.deepEqual(g.planShot(p,g.aim,.65,3).destination,limited.destination);
   assert.equal(g.planShot(p,g.aim,.25,3,2).kind,'Largada');
  }
 });
 
-test('cortada forte corrigida do fundo cruza a rede sem desvio e cai no alvo recalculado',()=>{
- for(const team of [0,1]){
+test('cortadas médias, máximas e azuis cruzam em linha reta e caem na mira corrigida',()=>{
+ for(const team of [0,1])for(const distance of [1.4,4])for(const power of [.65,1]){
   const g=makeGame(),p=g.players[team*6+2],sign=team?-1:1;
-  Object.assign(p,{x:-4*sign,y:2,z:0,takeoffX:-4*sign});
-  Object.assign(g.ball,{x:p.x,y:4.6,z:p.z,live:true});
+  Object.assign(p,{x:-distance*sign,y:2,z:-2,takeoffX:-distance*sign,attackJump:true,runningTakeoff:true});
+  Object.assign(g.ball,{x:p.x,y:3.95,z:p.z,live:true});
   Object.assign(g.rules,{side:team,touches:2,last:null});
-  assert.ok(g.contact(p,{x:1.3*sign,z:1},1));
-  const {target}=g.flight;
-  assert.ok(Math.abs(target.x)>5);
-  assert.equal(g.ball.assistTarget,null);
+  assert.ok(g.contact(p,{x:.15*sign,z:2},power));
+  const {target,origin}=g.flight;
+  assert.ok(Math.abs(target.x)>.15);
+  assert.equal(g.flight.special,power===1);
   assert.equal(g.ball.gravity,0);
-  g.hitLock=10;
-  for(let i=0;i<150&&g.ball.live;i++)g.update(frame);
+  const {vx,vy,vz}=g.ball;
+  for(let i=0;i<150&&g.ball.live;i++){
+   g.hitLock=10;
+   g.update(frame);
+   assert.deepEqual([g.ball.vx,g.ball.vy,g.ball.vz],[vx,vy,vz]);
+   const fraction=(g.ball.x-origin.x)/(target.x-origin.x);
+   assert.ok(Math.abs(g.ball.y-origin.y-(target.y-origin.y)*fraction)<1e-9);
+   assert.ok(Math.abs(g.ball.z-origin.z-(target.z-origin.z)*fraction)<1e-9);
+  }
   assert.equal(g.rules.points[team],1);
   assert.ok(Math.abs(g.ball.x-target.x)<1e-9);
   assert.ok(Math.abs(g.ball.z-target.z)<1e-9);
@@ -81,9 +86,6 @@ test('só corrida de aproximação real seguida de acerto no ápice ativa a cort
  assert.equal(strong.specialCutIn,null);
  assert.equal(jumpAttack({run:true,peak:false}).specialCutIn,null);
  assert.equal(jumpAttack({run:true,moveAtBoundary:true}).specialCutIn,null);
- const inaccessible=jumpAttack({run:true,x:-6,y:3.15});
- assert.equal(inaccessible.ball.comet,false);
- assert.equal(inaccessible.specialCutIn,null);
 
  const impacts=[];
  const special=jumpAttack({run:true,notify:(type,data)=>{if(type==='impact')impacts.push(data);}});
@@ -131,7 +133,7 @@ test('rede segura jogadores e bots em seus lados, inclusive durante o bloqueio',
 test('rival pode lançar cometa mais rápido na janela alta sem congelar a partida',()=>{
  const impacts=[],g=makeGame((type,data)=>{if(type==='impact')impacts.push(data);});
  const rival=g.players[8];
- Object.assign(rival,{x:2,y:1.47,vy:1.05,z:0,takeoffX:2});
+ Object.assign(rival,{x:2,y:1.76,vy:1.05,z:0,takeoffX:2});
  Object.assign(g.ball,{x:2,y:3.45,z:0,live:true});
  Object.assign(g.rules,{side:1,touches:2,last:null});
  g.aiAttackAim=()=>({x:-7,z:.2});

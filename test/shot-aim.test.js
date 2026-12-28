@@ -8,11 +8,11 @@ const nearNet={x:.1,z:1};
 test('a mira da cortada abre com a altura do salto e aprofunda longe da rede',()=>{
  const g=game(),p=g.controlled;
  g.aim={...nearNet};
- Object.assign(p,{x:-1.5,y:.6,z:0});
+ Object.assign(p,{x:-1.5,y:.8,z:0});
  const near=g.displayAim().x;
  p.x=-6;
  const low=g.displayAim().x;
- p.y=1.8;
+ p.y=2.6;
  const high=g.displayAim().x;
  assert.ok(near>nearNet.x&&low>near&&high<low);
  assert.deepEqual(g.aim,nearNet);
@@ -33,7 +33,7 @@ test('cursor, prévia e destino da cortada forte usam o mesmo limite',()=>{
  g.aim={x:.2,z:2};
  g.touchAiming=true;
  const displayed=g.displayAim();
- assert.ok(displayed.x>6&&displayed.x<=9);
+ assert.ok(displayed.x>4.9&&displayed.x<=9);
  assert.equal(displayed.z,2);
  assert.deepEqual(g.previewShot().destination,displayed);
  assert.ok(g.userTouch());

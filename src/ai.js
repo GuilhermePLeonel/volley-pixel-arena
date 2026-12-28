@@ -1,4 +1,4 @@
-import {clamp,clampPlayerX,dist,trajectory} from './physics.js';
+import {clamp,clampPlayerX,dist,trajectory,JUMP_HEIGHT_SCALE} from './physics.js';
 import {isFront,officialZone,receptionFormation,preferredPosition} from './tactics.js';
 import {botSpeed,createTeamPlan,receptionBonus} from './tactical-play.js';
 export {attackSpot,isFront,receptionFormation,rotationSlot,serverIndex} from './tactics.js';
@@ -166,14 +166,14 @@ export function updateAI(game,dt){
    const attack=responsible&&touches===2&&target.t<.32&&target.y>2.32&&dist(p,target)<1.45;
    const block=job?.jump==='block'&&!responsible&&game.hitLock<.5;
    if((block||(attack&&(front||Math.abs(p.x)>=3.08)))&&p.y===0&&p.vy===0&&p.jumpRecovery<=0){
-    p.vy=block?6.35:7.25;p.takeoffX=p.x;
+    p.vy=(block?6.35:7.25)*JUMP_HEIGHT_SCALE;p.takeoffX=p.x;
     p.actionPose=block?'block':'attack';p.actionTime=.55;p.jumpRecovery=.72;
    }
    const pace=p.y>.1?speed*.86:speed;
    moveSmoothly(p,avoidTeammates(p,dest,own,responsible||block),pace,dt);
   }
   if(chosen&&chosen!==human&&chosen.cool<=0&&ball.live&&(team===0?ball.x<=0:ball.x>=0)&&
-    dist(chosen,ball)<(ball.y<.93&&touches===0?1.12:.9)&&ball.y<(touches===2?3.2:2.75)+chosen.y*.22&&ball.y>.43&&rules.last!==chosen.id){
+    dist(chosen,ball)<(ball.y<.93&&touches===0?1.12:.9)&&ball.y<(touches===2?3.2+chosen.y*.55:2.75+chosen.y*.22)&&ball.y>.43&&rules.last!==chosen.id){
    const closeToGround=ball.y<1.14;
    const descending=ball.vy<0;
    const emergency=closeToGround&&selection.target.t<.24;

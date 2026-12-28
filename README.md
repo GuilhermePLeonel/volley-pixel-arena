@@ -61,7 +61,7 @@ A potência depende do momento do contato. No chão, uma bola enviada ao outro l
 
 No seu saque, clique para sacar parado ou pressione Espaço para lançar a bola. Após lançar, mova-se e pressione Espaço novamente para saltar. Para o saque especial azul, salte de trás da linha de fundo, avance no ar e bata quando alcançar a bola com o contorno dourado. No celular, use LANÇAR, o analógico, PULAR e TOCAR.
 
-Uma cortada forte de trás da linha de três metros precisa passar acima da rede em linha reta. O jogo aprofunda a mira conforme a distância e a altura de contato. Se não houver ângulo para aterrissar dentro da quadra, a batida sai com força média.
+As cortadas médias, máximas e azuis seguem uma linha reta do contato ao alvo. A mira se ajusta para o fundo conforme a distância da rede e a altura da bola. Se a bola estiver baixa demais para passar mesmo mirando a linha de fundo, a cortada bate na rede.
 
 O cometa azul sai a 29 m/s, 45% mais rápido que uma cortada normal de potência máxima. Adversários também podem acertá-lo na janela alta do salto e o rally segue sem pausa.
 

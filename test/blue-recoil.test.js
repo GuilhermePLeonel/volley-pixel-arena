@@ -69,11 +69,10 @@ test('saque e cortada dourados não causam recuo',()=>{
  }
 });
 
-test('bloqueio de bola azul segue o rumo que a bola teria após cruzar a rede',()=>{
+test('bloqueio de bola azul empurra o bloqueador na direção da cortada',()=>{
  const game=makeGame(),blocker=game.players[8];
  Object.assign(blocker,{x:1.04,y:1.3,z:0,actionPose:'block'});
- incoming(game,blocker,'attack',true,25,0);
- game.ball.assistTarget={x:6,z:3,y:.24};
+ incoming(game,blocker,'attack',true,24,12);
  assert.ok(game.tryBlock(0,3,0));
  assert.equal(game.flight.kind,'block');
  assert.ok(blocker.recoil.dx>0&&blocker.recoil.dz>0);

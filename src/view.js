@@ -16,6 +16,7 @@ import {mountGym,venueLooks} from './supercopa/venues.js';
 const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
 const uniformKey=(athleteId,team,alternate)=>team.id+':'+athleteId+':'+alternate;
 const loader=new THREE.TextureLoader();
+const previewSegments=24;
 const athleteUrls=new Map(Object.entries(athleteSprites).map(([path,url])=>[
  path.split('/').pop().replace(/\.(png|webp)$/,''),url,
 ]));
@@ -117,7 +118,11 @@ export class View{
   this.aim.rotation.x=-Math.PI/2;
   this.aim.position.y=.035;
   this.scene.add(this.aim);
-  this.line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xfff4e7,transparent:true,opacity:.55}));
+  const previewGeometry=new THREE.BufferGeometry();
+  previewGeometry.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((previewSegments+1)*3),3));
+  previewGeometry.setDrawRange(0,0);
+  this.line=new THREE.Line(previewGeometry,new THREE.LineBasicMaterial({color:0xfff4e7,transparent:true,opacity:.55}));
+  this.line.frustumCulled=false;
   this.scene.add(this.line);
   this.ray=new THREE.Raycaster();
   this.plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
@@ -466,20 +471,21 @@ export class View{
   const shot=game.specialCutIn?null:game.previewShot();
   const points=[];
   if(shot){
-   const {destination,duration,gravity,waypoint,blockedAngle}=shot;
+   const {destination,duration,gravity}=shot;
    const origin=shot.origin||game.ball;
-   if(waypoint){
-    points.push(new THREE.Vector3(origin.x,origin.y,origin.z),new THREE.Vector3(waypoint.x,waypoint.y,waypoint.z));
-    if(!blockedAngle)points.push(new THREE.Vector3(destination.x,destination.y,destination.z));
+   if(gravity===0){
+    const end=shot.previewEnd??destination;
+    points.push(new THREE.Vector3(origin.x,origin.y,origin.z),new THREE.Vector3(end.x,end.y,end.z));
    }else{
-    for(let i=0;i<=24;i++){
-     const f=i/24;
+    for(let i=0;i<=previewSegments;i++){
+     const f=i/previewSegments;
      points.push(new THREE.Vector3(origin.x+(destination.x-origin.x)*f,
       origin.y+(destination.y-origin.y)*f+.5*gravity*duration*duration*f*(1-f),
       origin.z+(destination.z-origin.z)*f));
     }
    }
   }
-  this.line.geometry.setFromPoints(points);
+  if(points.length)this.line.geometry.setFromPoints(points);
+  this.line.geometry.setDrawRange(0,points.length);
  }
 }
