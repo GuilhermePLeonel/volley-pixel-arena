@@ -6,27 +6,44 @@ function texture(canvas){
  return t;
 }
 
-// A small illustrated sprite inspired by the yellow and blue V200W panels.
-export function makeBallTexture(){
- const c=document.createElement('canvas');c.width=c.height=48;
- const x=c.getContext('2d');
- x.beginPath();x.arc(24,24,22,0,Math.PI*2);x.fillStyle='#f9cf16';x.fill();
- x.save();x.beginPath();x.arc(24,24,21.7,0,Math.PI*2);x.clip();
- x.translate(24,24);
- for(let i=0;i<3;i++){
-  x.save();x.rotate(i*Math.PI*2/3);
-  x.beginPath();x.moveTo(-3,-1);x.bezierCurveTo(-6,-9,-3,-19,4,-24);
-  x.lineTo(14,-24);x.bezierCurveTo(5,-17,2,-10,5,-3);x.closePath();
-  x.fillStyle='#093b91';x.fill();
-  x.beginPath();x.moveTo(-3,-1);x.bezierCurveTo(-6,-9,-3,-19,4,-24);
-  x.strokeStyle='#062c6a';x.lineWidth=.8;x.stroke();x.restore();
+export function makeBall(){
+ const canvas=document.createElement('canvas');
+ canvas.width=384;canvas.height=192;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#ffda16';
+ ctx.fillRect(0,0,384,192);
+ for(let column=-1;column<=3;column++){
+  ctx.save();
+  ctx.translate(column*128,0);
+  ctx.beginPath();
+  ctx.moveTo(-10,8);
+  ctx.bezierCurveTo(24,3,27,29,52,58);
+  ctx.bezierCurveTo(76,85,125,107,137,132);
+  ctx.bezierCurveTo(102,119,59,107,32,86);
+  ctx.bezierCurveTo(8,67,9,28,-10,18);
+  ctx.closePath();
+  ctx.fillStyle='#124bb4';
+  ctx.fill();
+  ctx.lineWidth=2;
+  ctx.strokeStyle='#193477';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(137,184);
+  ctx.bezierCurveTo(112,186,103,174,77,147);
+  ctx.bezierCurveTo(55,124,21,109,-8,101);
+  ctx.bezierCurveTo(32,111,74,112,100,142);
+  ctx.bezierCurveTo(126,172,141,167,137,184);
+  ctx.closePath();
+  ctx.fillStyle='#124bb4';
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
  }
- x.restore();
- let shade=x.createRadialGradient(16,14,3,24,24,23);
- shade.addColorStop(0,'rgba(255,255,255,.25)');shade.addColorStop(.65,'rgba(255,255,255,0)');shade.addColorStop(1,'rgba(24,25,29,.35)');
- x.beginPath();x.arc(24,24,22,0,Math.PI*2);x.fillStyle=shade;x.fill();
- x.strokeStyle='#24324c';x.lineWidth=1;x.stroke();
- return texture(c);
+ const map=new THREE.CanvasTexture(canvas);
+ map.colorSpace=THREE.SRGBColorSpace;
+ map.anisotropy=2;
+ return new THREE.Mesh(new THREE.SphereGeometry(.24,24,16),
+  new THREE.MeshStandardMaterial({map,roughness:.71}));
 }
 
 // Small pixel-art official, separate from the athletes and the coach.

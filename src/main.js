@@ -63,9 +63,6 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
   </div>
  </div>
 </div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupPause" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Toque no botão maior para bater ou arraste nele para ajustar a mira antes de soltar. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Mire no chão com o mouse e clique com o botão esquerdo para tocar.</p><p>No chão, o toque para o outro lado sai como largada. No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O contorno dourado indica o ápice. Para a cortada especial, corra antes de pular e acerte no ápice. No saque, o brilho indica a janela de força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
-<aside id="superCutIn" class="super-cut-in hidden" aria-label="Cortada especial">
- <div class="super-panel"><strong id="superTitle">ATAQUE ESPECIAL</strong></div>
-</aside>
 <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div>
  <h2 id="resultTitle"></h2><div id="resultContent"></div>
  <div class="result-actions"><button id="resultNext" class="primary"></button><button id="resultBack" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupResult" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div>
@@ -561,20 +558,6 @@ function matchHint(){
  return distance<1.15?'CLIQUE PARA TOCAR':'APROXIME-SE DA BOLA';
 }
 
-let displayedCutIn=null;
-function updateCutIn(){
- const cutIn=active&&!game.paused?game.specialCutIn:null;
- const panel=$('superCutIn');
- panel.classList.toggle('hidden',!cutIn);
- if(cutIn&&cutIn!==displayedCutIn){
-  const title=cutIn.kind==='serve'?'SAQUE ESPECIAL AZUL':'ATAQUE ESPECIAL';
-  $('superTitle').textContent=title;
-  panel.setAttribute('aria-label',title);
-  panel.style.setProperty('--cut-in-time',cutIn.duration+'s');
- }
- displayedCutIn=cutIn;
-}
-
 let last=0,acc=0;
 function frame(now){
  if(!active||$('matchLoader').open)return;
@@ -592,7 +575,6 @@ function frame(now){
  }
  view.render(game,warmup>0?10-warmup:null,canPlay());
  tactics.render(now);
- updateCutIn();
  updateHUD();
  finishMatch();
  requestAnimationFrame(frame);

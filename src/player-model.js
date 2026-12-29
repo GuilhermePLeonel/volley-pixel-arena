@@ -1,140 +1,134 @@
 import * as THREE from 'three';
 
-const sphere=new THREE.SphereGeometry(1,16,10);
+const sphere=new THREE.SphereGeometry(1,14,9);
+const tones=new THREE.DataTexture(new Uint8Array([90,175,255]),3,1,THREE.RedFormat);
+tones.minFilter=tones.magFilter=THREE.NearestFilter;
+tones.needsUpdate=true;
 const mix=THREE.MathUtils.lerp;
-const ease=t=>t*t*(3-2*t);
-const clamp=t=>THREE.MathUtils.clamp(t,0,1);
+const unit=t=>THREE.MathUtils.clamp(t,0,1);
+const smooth=t=>t*t*(3-2*t);
 
-// Hips, torso lean and twist, then shoulder swing/spread/bend and hip swing/knee bend.
-const ready=[.87,.18,0,-.42,.27,-.75,-.42,.27,-.75,-.33,.59,-.33,.59];
-const plant=[.72,.34,.22,.79,.24,-.32,.94,.3,-.24,-.75,1.21,-.63,1.13];
-const lift=[.94,-.12,-.33,-2.15,.32,-.47,-1.15,.64,-1.36,-.32,.66,.38,.55];
-const load=[.96,-.22,-.52,-2.27,.28,-.49,-1.68,1.13,-1.55,-.46,.88,.37,.76];
-const strike=[.97,-.12,.36,-.99,.43,-.31,-2.68,.22,-.19,-.35,.56,.19,.52];
-const follow=[.89,.45,.53,-.63,.37,-.59,-.88,-.38,-.2,-.53,.83,.05,.76];
-const platform=[.68,.43,0,-.98,-.13,-.13,-.98,-.13,-.13,-.66,1.24,-.66,1.24];
-const overhead=[.90,-.07,0,-2.13,.27,-.72,-2.13,.27,-.72,-.35,.61,-.35,.61];
-const extension=[.94,-.12,0,-2.72,.18,-.21,-2.72,.18,-.21,-.22,.38,-.22,.38];
-const wall=[.96,.09,0,-2.98,.17,-.08,-2.98,.17,-.08,-.21,.45,-.21,.45];
-const serveHold=[.90,.05,-.15,-.95,.15,-1.3,.49,.5,-.97,-.23,.45,-.06,.22];
-const toss=[.94,-.1,-.4,-2.35,.19,-.33,-1.14,.96,-1.55,-.19,.42,.16,.4];
-const dive=[.52,1.1,0,-1.65,.1,-.15,-1.65,.1,-.15,.67,.5,.78,.43];
-const recoil=[.71,-.56,.24,-.13,.91,-.53,-.36,.92,-.62,-.84,1.37,-.39,.91];
+// Torso height/lean/twist, then the positions of the hands and feet.
+const pose=(body,left,right,leftFoot=[-.24,.13,.05],rightFoot=[.24,.13,-.06])=>
+ [...body,...left,...right,...leftFoot,...rightFoot];
+const ready=pose([1,.15,0],[-.43,.02,.34],[.43,.02,.34]);
+const plant=pose([.82,.36,-.12],[-.42,-.29,-.40],[.44,-.24,-.45]);
+const rise=pose([1.08,-.10,0],[-.41,.76,.25],[.41,.76,.25],[-.23,.18,-.14],[.23,.18,-.14]);
+const load=pose([1.08,-.23,-.53],[-.37,.71,.36],[.49,.49,-.49],[-.27,.29,.14],[.24,.37,-.30]);
+const strike=pose([1.06,.07,.36],[-.35,-.17,.24],[.29,.86,.38],[-.25,.22,.29],[.23,.33,-.16]);
+const fold=pose([.98,.56,.58],[-.38,-.22,.03],[.10,-.28,.62],[-.25,.29,.27],[.23,.43,-.20]);
+const land=pose([.83,.28,0],[-.48,-.18,.19],[.48,-.18,.19]);
+const dig=pose([.74,.39,0],[-.18,-.11,.57],[.18,-.11,.57]);
+const digLift=pose([.84,.34,0],[-.16,.01,.62],[.16,.01,.62]);
+const setReady=pose([.92,-.04,0],[-.26,.48,.41],[.26,.48,.41]);
+const setRelease=pose([1.04,-.08,0],[-.27,.72,.36],[.27,.72,.36]);
+const wall=pose([1.08,.20,0],[-.31,.84,.38],[.31,.84,.38],[-.23,.15,-.11],[.23,.15,-.11]);
+const serveHold=pose([1,-.04,-.12],[-.30,.05,.48],[.43,-.12,-.26]);
+const toss=pose([1.07,-.11,-.34],[-.28,.69,.38],[.43,.43,-.35]);
+const dive=pose([.40,1.05,0],[-.19,.13,.49],[.19,.13,.49],[-.23,.2,-.62],[.24,.23,-.58]);
+const recoil=pose([.84,-.53,.2],[-.56,-.1,.16],[.57,.07,.10]);
+const jumpMotion=[[0,plant],[.16,rise],[.43,load],[.63,load],[.85,ready],[1,land],[1.15,ready]];
+const spikeMotion=[[0,strike],[.22,fold],[.60,land],[1,ready]];
+const serveMotion=[[0,strike],[.24,fold],[.68,serveHold],[1,ready]];
+const passMotion=[[0,dig],[.24,digLift],[.58,dig],[1,ready]];
+const setMotion=[[0,setReady],[.24,setRelease],[.57,setReady],[1,ready]];
+const blockMotion=[[0,plant],[.19,rise],[.36,wall],[.62,wall],[.91,setReady],[1,land],[1.15,ready]];
+const blockContact=[[0,wall],[.39,wall],[.78,setReady],[1,ready]];
+const diveMotion=[[0,dig],[.27,dive],[.57,dive],[1,ready]];
+const tossMotion=[[0,serveHold],[.62,toss],[1,ready]];
+const recoilMotion=[[0,recoil],[.61,land],[1,ready]];
 
-const jumpClip=[[0,plant],[.25,lift],[.49,load],[.69,lift],[.86,ready],[1,plant],[1.15,ready]];
-const attackClip=[[0,strike],[.31,follow],[.65,plant],[1,ready]];
-const serveClip=[[0,strike],[.22,follow],[.62,serveHold],[1,ready]];
-const passClip=[[0,platform],[.27,[...platform.slice(0,3),-1.31,-.1,-.08,-1.31,-.1,-.08,...platform.slice(9)]],[.55,platform],[1,ready]];
-const setClip=[[0,overhead],[.26,extension],[.55,overhead],[1,ready]];
-const blockClip=[[0,overhead],[.2,wall],[.52,wall],[.77,overhead],[1,ready]];
-const diveClip=[[0,platform],[.34,dive],[.56,dive],[1,ready]];
-const serveToss=[[0,serveHold],[.6,toss],[1,ready]];
-const recoilClip=[[0,recoil],[.62,plant],[1,ready]];
-
-function sample(clip,t,out){
- const next=clip.findIndex(([time])=>time>t);
- if(next<1){out.set(clip[next===0?0:clip.length-1][1]);return;}
- const [start,a]=clip[next-1],[end,b]=clip[next];
- const weight=ease((t-start)/(end-start));
+function sample(frames,time,out){
+ const next=frames.findIndex(([at])=>at>time);
+ if(next<1){out.set(frames[next===0?0:frames.length-1][1]);return;}
+ const [start,a]=frames[next-1],[end,b]=frames[next];
+ const weight=smooth((time-start)/(end-start));
  for(let i=0;i<out.length;i++)out[i]=mix(a[i],b[i],weight);
 }
 
-function joint(parent,x,y,z){
- const pivot=new THREE.Group();
- pivot.position.set(x,y,z);
- parent.add(pivot);
- return pivot;
-}
-
-function volume(parent,material,x,y,z,width,height,depth){
+function shape(parent,material,x,y,z){
  const mesh=new THREE.Mesh(sphere,material);
- mesh.position.set(x,y,z);
- mesh.scale.set(width,height,depth);
+ mesh.scale.set(x,y,z);
  parent.add(mesh);
-}
-
-function limb(parent,material,x,y,upper,lower,radius,leg){
- const base=joint(parent,x,y,0);
- const middle=joint(base,0,-upper,0);
- const end=joint(middle,0,-lower,0);
- volume(base,material,0,0,0,radius,radius,radius);
- volume(base,material,0,-upper/2,0,radius*.88,upper*.63,radius*.88);
- volume(middle,material,0,0,0,radius*.81,radius*.81,radius*.81);
- volume(middle,material,0,-lower/2,0,radius*.71,lower*.63,radius*.71);
- if(leg)volume(end,material,0,-.025,.065,radius*.84,.082,.18);
- else volume(end,material,0,-.018,0,radius*.84,.105,radius*.8);
- return {base,middle,end};
+ return mesh;
 }
 
 export class PlayerModel {
  constructor(){
   this.root=new THREE.Group();
-  this.material=new THREE.MeshStandardMaterial({color:0x8c9298,roughness:.62});
-  this.hips=joint(this.root,0,.87,0);
-  this.torso=joint(this.hips,0,0,0);
-  this.head=joint(this.torso,0,.76,0);
-  volume(this.hips,this.material,0,.04,0,.218,.18,.16);
-  volume(this.torso,this.material,0,.36,0,.297,.424,.191);
-  volume(this.torso,this.material,0,.72,0,.10,.135,.10);
-  volume(this.head,this.material,0,.19,0,.224,.224,.224);
-  this.arms=[-1,1].map(side=>limb(this.torso,this.material,side*.317,.61,.32,.30,.113,false));
-  this.legs=[-1,1].map(side=>limb(this.hips,this.material,side*.137,0,.414,.388,.137,true));
+  this.material=new THREE.MeshToonMaterial({color:0x92979e,gradientMap:tones});
+  this.body=new THREE.Group();
+  this.root.add(this.body);
+  this.trunk=shape(this.body,this.material,.335,.44,.205);
+  this.head=shape(this.body,this.material,.227,.227,.227);
+  this.head.position.y=.725;
+  this.hands=[-1,1].map(()=>shape(this.body,this.material,.142,.142,.142));
+  this.feet=[-1,1].map(()=>shape(this.root,this.material,.156,.122,.188));
   this.pose=new Float32Array(ready);
   this.target=new Float32Array(ready);
+  this.impact=new THREE.Vector3();
+  this.airborne=false;
+  this.launchSpeed=8;
  }
- update(player,{dt,time,flight,clock,warmup=false,power=null}){
-  const p=player, airborne=p.y>.13, running=p.action==='run';
+ update(p,{dt,time,flight,clock,warmup=false,power=null}){
+  const airborne=p.y>.025;
+  if(airborne&&!this.airborne)this.launchSpeed=Math.max(1,p.vy);
+  this.airborne=airborne;
   const action=p.actionTime>0?p.actionPose:null;
   const justHit=flight?.playerId===p.id&&clock-flight.started<.56;
   const attacking=action==='attack'&&justHit&&flight.kind==='attack';
-  const serving=p.action==='serve-ready'||action==='serve';
-  let yaw=warmup?p.facing:p.team?Math.PI:0;
-  if((attacking||action==='serve')&&justHit)yaw=Math.atan2(flight.target.z-p.z,flight.target.x-p.x);
-  else if(running&&!action&&p.jumpProgress==null)yaw=p.facing;
-  const turn=Math.PI/2-yaw-this.root.rotation.y;
-  this.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*13));
+  const serving=action==='serve';
+  const blocking=action==='block'||airborne&&Math.abs(p.x)<1.58&&flight?.team!==p.team&&flight?.kind==='attack';
+  const jump=p.jumpProgress??unit((this.launchSpeed-p.vy)/(2*this.launchSpeed));
+  let facing=warmup?p.facing:p.team?Math.PI:0;
+  if((attacking||serving)&&justHit)facing=Math.atan2(flight.target.z-p.z,flight.target.x-p.x);
+  else if(p.action==='run'&&!action&&!airborne&&p.jumpProgress==null)facing=p.facing;
+  const turn=Math.PI/2-facing-this.root.rotation.y;
+  this.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*15));
 
-  const t=clamp(1-p.actionTime/.55),pose=this.target;
-  if(p.recoil)sample(recoilClip,p.recoil.slideProgress,pose);
-  else if(attacking)sample(attackClip,t,pose);
-  else if(action==='serve')sample(serveClip,t,pose);
-  else if(action==='pass')sample(passClip,t,pose);
-  else if(action==='set')sample(p.action==='Lançamento'?serveToss:setClip,p.action==='Lançamento'?clamp(1-p.actionTime/.35):t,pose);
-  else if(action==='block')sample(blockClip,airborne?Math.min(t,.57):t,pose);
-  else if(action==='dive')sample(diveClip,t,pose);
-  else if(p.jumpProgress!=null)sample(jumpClip,p.jumpProgress,pose);
-  else if(airborne)pose.set(load);
-  else if(serving)pose.set(serveHold);
-  else if(running){
+  const t=unit(1-p.actionTime/.55),target=this.target;
+  if(p.recoil)sample(recoilMotion,p.recoil.slideProgress,target);
+  else if(attacking)sample(spikeMotion,t,target);
+  else if(serving)sample(serveMotion,t,target);
+  else if(action==='pass')sample(passMotion,t,target);
+  else if(action==='set')sample(p.action==='Lançamento'?tossMotion:setMotion,p.action==='Lançamento'?unit(1-p.actionTime/.35):t,target);
+  else if(action==='dive')sample(diveMotion,t,target);
+  else if(blocking&&justHit&&flight.kind==='block')sample(blockContact,t,target);
+  else if(airborne||p.jumpProgress!=null)sample(blocking?blockMotion:jumpMotion,jump,target);
+  else if(p.action==='serve-ready')target.set(serveHold);
+  else if(p.action==='run'){
    const stride=Math.sin(p.anim*3.7);
-   pose.set([.90+.047*Math.abs(stride),.27,.21*stride,-.24+.85*stride,.23,-.79,-.24-.85*stride,.23,-.79,
-    -.26-.77*stride,.3+Math.max(0,stride)*1.03,-.26+.77*stride,.3+Math.max(0,-stride)*1.03]);
+   target.set(ready);
+   target[0]+=.05*Math.abs(stride);
+   target[1]=.27;
+   target[2]=.19*stride;
+   target[4]=-.13+.18*stride;target[5]=.10-.43*stride;
+   target[7]=-.13-.18*stride;target[8]=.10+.43*stride;
+   target[10]=.13+.26*Math.max(0,stride);target[11]=.42*stride;
+   target[13]=.13+.26*Math.max(0,-stride);target[14]=-.42*stride;
   }else{
-   pose.set(ready);
-   pose[0]+=.018*Math.sin(time*4+p.id);
-   pose[1]+=.04*Math.sin(time*3+p.id);
+   target.set(ready);
+   target[0]+=.019*Math.sin(time*4+p.id);
   }
-  const smoothing=1-Math.exp(-dt*(attacking||action==='serve'?37:23));
-  for(let i=0;i<pose.length;i++)this.pose[i]=mix(this.pose[i],pose[i],smoothing);
-  const [height,lean,twist,leftSwing,leftSpread,leftBend,rightSwing,rightSpread,rightBend,
-   leftStep,leftKnee,rightStep,rightKnee]=this.pose;
-  this.hips.position.y=height;
-  this.hips.rotation.y=-twist*.45;
-  this.torso.rotation.set(lean,twist,-twist*.3);
-  this.head.rotation.set(-lean*.58,-twist*.48,twist*.21);
-  for(const [index,arm] of this.arms.entries()){
-   const side=index?1:-1;
-   arm.base.rotation.set(index?rightSwing:leftSwing,0,side*(index?rightSpread:leftSpread),'ZXY');
-   arm.middle.rotation.x=index?rightBend:leftBend;
+  const snap=(attacking||serving)&&t<.11;
+  const blend=1-Math.exp(-dt*(snap?58:27));
+  for(let i=0;i<target.length;i++)this.pose[i]=mix(this.pose[i],target[i],blend);
+  const [height,lean,twist]=this.pose;
+  this.body.position.y=height;
+  this.body.rotation.set(lean,twist,-twist*.24);
+  this.trunk.scale.y=.44*(1-.19*Math.max(0,lean));
+  this.hands[0].position.fromArray(this.pose,3);
+  this.hands[1].position.fromArray(this.pose,6);
+  this.feet[0].position.fromArray(this.pose,9);
+  this.feet[1].position.fromArray(this.pose,12);
+  if((attacking||serving)&&justHit&&t<.24){
+   const ball=this.impact.copy(flight.origin);
+   this.body.worldToLocal(ball);
+   const reach=ball.clampLength(0,1.03);
+   this.hands[1].position.lerp(reach,(1-smooth(t/.24))*.88);
   }
-  for(const [index,leg] of this.legs.entries()){
-   const step=index?rightStep:leftStep,knee=index?rightKnee:leftKnee;
-   leg.base.rotation.set(step,0,index?.105:-.105);
-   leg.middle.rotation.x=knee;
-   leg.end.rotation.x=-(step+knee)*.67;
-  }
-  this.material.emissive.setHex(power==='blue'?0x13a5ff:power==='gold'?0xffa619:p.recoil?0x9635ff:0);
-  const glow=power==='gold' ? .36 : (power||p.recoil) ? .72 : 0;
-  this.material.emissiveIntensity=glow*(1+.18*Math.sin(time*22));
+  this.material.emissive.setHex(power==='blue'?0x1389ff:power==='gold'?0xff9c19:p.recoil?0x9635ff:0);
+  const glow=power==='gold' ? .31 : (power||p.recoil) ? .59 : 0;
+  this.material.emissiveIntensity=glow*(1+.14*Math.sin(time*22));
  }
 }

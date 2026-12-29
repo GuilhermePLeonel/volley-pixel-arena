@@ -92,11 +92,12 @@ test('só corrida de aproximação real seguida de acerto no ápice ativa a cort
  const {ball,clock}=special;
  const initial={x:ball.x,y:ball.y,z:ball.z};
  assert.equal(special.flight.special,true);
- assert.ok(special.specialCutIn.duration>0&&special.specialCutIn.duration<=3);
+ assert.ok(special.specialCutIn.duration>0&&special.specialCutIn.duration<=.12);
+ assert.equal(impacts.length,1);
  assert.ok(Math.hypot(ball.vx,ball.vy,ball.vz)>Math.hypot(strong.ball.vx,strong.ball.vy,strong.ball.vz));
  assert.equal(special.userTouch(),false);
  let frames=0;
- while(special.specialCutIn&&frames++<181){
+ while(special.specialCutIn&&frames++<9){
   special.update(frame);
   assert.deepEqual({x:ball.x,y:ball.y,z:ball.z},initial);
   assert.equal(special.clock,clock);

@@ -57,7 +57,7 @@ O destino de publicação deste repositório é o GitHub Pages.
 
 Escolha posição e dificuldade e inicie uma partida ou treino. Use WASD para mover em velocidade máxima em relação à câmera e Espaço para pular ou mergulhar como líbero. Mire com o mouse e clique com o botão esquerdo para tocar. Esc abre as opções da partida.
 
-A potência depende do momento do contato. No chão, uma bola enviada ao outro lado sai como largada. Durante a subida ou a descida do salto, sai uma cortada média. O contorno dourado marca a janela de força máxima. Ela começa 230 ms antes do ponto mais alto e termina 230 ms depois, enquanto o salto segue em movimento. Um salto com corrida de aproximação pode gerar uma cortada especial, com uma pausa cinematográfica, um retrato de ataque exclusivo do atleta e um rastro de fogo azul. O brilho dourado também indica o ápice do saque viagem.
+A potência depende do momento do contato. No chão, uma bola enviada ao outro lado sai como largada. Durante a subida ou a descida do salto, sai uma cortada média. O brilho dourado marca a janela de força máxima, dos 230 ms antes do ápice aos 230 ms depois. Um salto com corrida de aproximação pode gerar uma cortada especial. No contato, a ação pausa por 100 ms e a bola sai com um rastro azul ilustrado. O brilho dourado também indica o ápice do saque viagem.
 
 No seu saque, clique para sacar parado ou pressione Espaço para lançar a bola. Após lançar, mova-se e pressione Espaço novamente para saltar. Para o saque especial azul, salte de trás da linha de fundo, avance no ar e bata quando alcançar a bola com o contorno dourado. No celular, use LANÇAR, o analógico, PULAR e TOCAR.
 
