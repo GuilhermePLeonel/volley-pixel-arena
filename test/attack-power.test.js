@@ -83,30 +83,32 @@ function jumpAttack({run=false,moveAtBoundary=false,peak=true,x=-2,y=3.2,notify}
 test('só corrida de aproximação real seguida de acerto no ápice ativa a cortada especial',()=>{
  const strong=jumpAttack();
  assert.equal(strong.ball.comet,true);
- assert.equal(strong.specialCutIn,null);
+ assert.equal(strong.flight.special,false);
  assert.equal(jumpAttack({run:true,peak:false}).specialCutIn,null);
- assert.equal(jumpAttack({run:true,moveAtBoundary:true}).specialCutIn,null);
+ assert.equal(jumpAttack({run:true,moveAtBoundary:true}).flight.special,false);
 
  const impacts=[];
  const special=jumpAttack({run:true,notify:(type,data)=>{if(type==='impact')impacts.push(data);}});
- const {ball,clock}=special;
- const initial={x:ball.x,y:ball.y,z:ball.z};
  assert.equal(special.flight.special,true);
- assert.ok(special.specialCutIn.duration>0&&special.specialCutIn.duration<=.12);
- assert.equal(impacts.length,1);
- assert.ok(Math.hypot(ball.vx,ball.vy,ball.vz)>Math.hypot(strong.ball.vx,strong.ball.vy,strong.ball.vz));
- assert.equal(special.userTouch(),false);
- let frames=0;
- while(special.specialCutIn&&frames++<9){
-  special.update(frame);
-  assert.deepEqual({x:ball.x,y:ball.y,z:ball.z},initial);
-  assert.equal(special.clock,clock);
+ assert.ok(Math.hypot(special.ball.vx,special.ball.vy,special.ball.vz)>Math.hypot(strong.ball.vx,strong.ball.vy,strong.ball.vz));
+ for(const shot of [strong,special]){
+  const {ball,clock}=shot;
+  const initial={x:ball.x,y:ball.y,z:ball.z};
+  assert.equal(shot.specialCutIn.duration,.5);
+  assert.equal(shot.specialCutIn.special,shot.flight.special);
+  assert.equal(shot.userTouch(),false);
+  for(let i=0;i<30;i++){
+   assert.ok(shot.specialCutIn);
+   shot.update(frame);
+   assert.deepEqual({x:ball.x,y:ball.y,z:ball.z},initial);
+   assert.equal(shot.clock,clock);
+  }
+  assert.equal(shot.specialCutIn,null);
+  shot.update(frame);
+  assert.notEqual(ball.x,initial.x);
  }
- assert.equal(special.specialCutIn,null);
  assert.equal(impacts.length,1);
  assert.equal(impacts[0].special,true);
- special.update(frame);
- assert.notEqual(ball.x,initial.x);
 });
 
 test('rede segura jogadores e bots em seus lados, inclusive durante o bloqueio',()=>{

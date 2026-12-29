@@ -244,7 +244,9 @@ export class View{
   bubble.style.transform=`translate(${Math.round(best.x)}px,${Math.round(best.y)}px)`;
   bubble.style.setProperty('--tail-offset',`${clamp(anchor.x-best.x,22,w-22)}px`);
  }
- showImpact(position){this.powerEffects.hit(position)}
+ showImpact(position,playerId){
+  this.powerEffects.hit(position,this.playerMeshes[playerId]?.model.hands[1]);
+ }
  box(x,y,z,w,h,d,color){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);m.receiveShadow=true;this.scene.add(m);return m}
  buildCourt(){
   this.box(0,-.38,0,34,.6,25,0x1b1b1b);
@@ -333,8 +335,9 @@ export class View{
    if(p.inactive)continue;
    model.root.position.set(p.x,.09+p.y,p.z);
    const controlled=p===game.controlled&&!game.liberoOff;
-   const power=p===attacker?'blue':controlled&&powered?'gold':null;
-   model.update(p,{dt:p===attacker?dt:worldDt,time:game.clock,
+   const power=p===attacker&&cutIn.special?'blue':p===attacker||controlled&&powered?'gold':null;
+   model.setUniform(game.teams[p.team],p.athleteId,p.role==='Líbero');
+   model.update(p,{dt:p===attacker?dt:worldDt,time:game.clock,frozenHit:p===attacker,
     flight:game.flight,clock:game.clock,power});
    shadow.position.set(p.x,.1,p.z);
    shadow.scale.setScalar(1-p.y*.12);

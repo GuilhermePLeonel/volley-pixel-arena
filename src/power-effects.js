@@ -1,41 +1,42 @@
 import * as THREE from 'three';
 
-function burstTexture(blue){
- const canvas=document.createElement('canvas');
- canvas.width=canvas.height=128;
- const ctx=canvas.getContext('2d');
- ctx.translate(64,64);
- const palette=blue?['#081a66','#1955eb','#18dfff','#f3ffff']:['#511b22','#e3441e','#ffb019','#fff6ca'];
- const spikes=[57,39,52,34,56,46,60,38,47,55,38,50];
- const polygon=(size,inner,color,offset=0)=>{
-  ctx.beginPath();
-  for(let i=0;i<spikes.length*2;i++){
-   const angle=i*Math.PI/spikes.length+offset;
-   const r=i%2===0?spikes[i/2]*size:inner;
-   const x=Math.cos(angle)*r,y=Math.sin(angle)*r;
-   if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
-  }
-  ctx.closePath();
-  ctx.fillStyle=color;
-  ctx.fill();
- };
- polygon(.93,16,palette[0],-.21);
- polygon(.82,14,palette[1],-.21);
- polygon(.67,11,palette[2],-.21);
- polygon(.41,8,palette[3],-.21);
- for(let i=0;i<7;i++){
-  ctx.save();
-  ctx.rotate(i*Math.PI*2/7+.2);
-  ctx.beginPath();
-  ctx.moveTo(53,-2);ctx.lineTo(62,-1);ctx.lineTo(55,2);
-  ctx.closePath();
-  ctx.fillStyle=palette[i%2===0?2:1];
-  ctx.fill();
-  ctx.restore();
- }
- const texture=new THREE.CanvasTexture(canvas);
- texture.colorSpace=THREE.SRGBColorSpace;
- return texture;
+const waveDuration=.6;
+const ringGeometry=new THREE.RingGeometry(.76,1,48);
+const waveColors={
+ blue:{light:0x9ff4ff,body:0x2e8dff,edge:0x141d64},
+ gold:{light:0xffe4a4,body:0xff7b23,edge:0x672531},
+};
+function waveRing(){
+ const material=new THREE.ShaderMaterial({
+  uniforms:{
+   light:{value:new THREE.Color()},body:{value:new THREE.Color()},
+   edge:{value:new THREE.Color()},opacity:{value:1},
+  },
+  transparent:true,depthWrite:false,depthTest:false,
+  vertexShader:`
+   varying float ringRadius;
+   void main(){
+    ringRadius=length(position.xy);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+   }
+  `,
+  fragmentShader:`
+   varying float ringRadius;
+   uniform vec3 light,body,edge;
+   uniform float opacity;
+   void main(){
+    float band=smoothstep(.805,.83,ringRadius)*(1.0-smoothstep(.935,.96,ringRadius));
+    float highlight=smoothstep(.835,.85,ringRadius)*(1.0-smoothstep(.865,.88,ringRadius));
+    vec3 color=mix(mix(edge,body,band),light,highlight);
+    float alpha=smoothstep(.76,.785,ringRadius)*(1.0-smoothstep(.977,1.0,ringRadius));
+    gl_FragColor=vec4(color,alpha*opacity);
+    #include <colorspace_fragment>
+   }
+  `,
+ });
+ const ring=new THREE.Mesh(ringGeometry,material);
+ ring.renderOrder=20;
+ return ring;
 }
 
 const steps=12;
@@ -48,12 +49,13 @@ const colors={
 
 export class PowerEffects {
  constructor(scene){
-  this.bursts=[burstTexture(false),burstTexture(true)];
-  this.burst=new THREE.Sprite(new THREE.SpriteMaterial({map:this.bursts[0],transparent:true,depthWrite:false,depthTest:false}));
-  this.burst.visible=false;
-  this.burst.renderOrder=20;
-  scene.add(this.burst);
-  this.impactAge=Infinity;
+  this.wave=new THREE.Group();
+  this.rings=[waveRing(),waveRing()];
+  this.wave.add(...this.rings);
+  this.wave.visible=false;
+  scene.add(this.wave);
+  this.waveAge=Infinity;
+  this.emitter=null;
 
   this.positions=new THREE.BufferAttribute(new Float32Array((steps+1)*bands*6),3);
   this.positions.setUsage(THREE.DynamicDrawUsage);
@@ -78,23 +80,40 @@ export class PowerEffects {
   this.trailColor=null;
  }
 
- hit(impact){
-  this.burst.material.map=this.bursts[impact.special?1:0];
-  this.burst.position.set(impact.x,impact.y,impact.z);
-  this.burst.material.rotation=impact.special?-.32:.12;
-  this.impactDuration=impact.special?.28:.19;
-  this.impactAge=0;
+ hit(impact,hand){
+  this.emitter=hand;
+  this.wave.position.set(impact.x,impact.y,impact.z);
+  const palette=waveColors[impact.special?'blue':'gold'];
+  for(const ring of this.rings){
+   for(const [name,color] of Object.entries(palette))ring.material.uniforms[name].value.setHex(color);
+  }
+  this.waveAge=0;
  }
 
  update(game,camera,dt){
   const {ball,flight}=game;
-  if(!ball.live)this.impactAge=Infinity;
-  this.burst.visible=this.impactAge<this.impactDuration;
-  if(this.burst.visible){
-   const fraction=this.impactAge/this.impactDuration;
-   this.burst.scale.setScalar(.88+2.0*(1-(1-fraction)**3));
-   this.burst.material.opacity=Math.min(1,3*(1-fraction));
-   this.impactAge+=dt;
+  if(!flight){
+   this.waveAge=Infinity;
+   this.emitter=null;
+  }
+  if(this.emitter){
+   this.emitter.getWorldPosition(this.wave.position);
+   this.emitter=null;
+  }
+  this.wave.visible=this.waveAge<waveDuration;
+  if(this.wave.visible){
+   this.wave.quaternion.copy(camera.quaternion);
+   this.wave.rotateX(.32);
+   this.wave.rotateZ(-.21);
+   this.rings.forEach((ring,index)=>{
+    const progress=(this.waveAge-index*.09)/(waveDuration-index*.09);
+    ring.visible=progress>=0&&progress<1;
+    if(!ring.visible)return;
+    const size=.13+(index?1.43:1.94)*(1-(1-progress)**1.7);
+    ring.scale.set(size,size*.81,1);
+    ring.material.uniforms.opacity.value=(1-progress)**.85*(index?.64:1);
+   });
+   this.waveAge+=dt;
   }
 
   this.direction.set(ball.vx,ball.vy,ball.vz);
