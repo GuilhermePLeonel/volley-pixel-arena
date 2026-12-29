@@ -12,7 +12,7 @@ const readyMessage={
 };
 const defenseTargets=[-2.6,1.7,0,2.8,-1.65];
 const setterStarts={net:settingZone(0),'back-6':{x:-5.8,z:0},'back-5':{x:-5.8,z:-3}};
-const attackPassDuration=1.6;
+const attackPassDuration=1.38;
 
 export class TrainingGame extends Game{
  constructor(options,notify){
@@ -113,7 +113,7 @@ export class TrainingGame extends Game{
   if(this.drill==='set'){
    const target={...settingZone(0),y:2.05};
    target.z+=this.repetitions%3*.4-.4;
-   this.feed(this.passer(),target,1.77,'pass',1);
+   this.feed(this.passer(),target,1.54,'pass',1);
    this.stage='pass';
    this.message='Passe em jogo · escolha para onde levantar';
   }
@@ -130,7 +130,7 @@ export class TrainingGame extends Game{
   const lane=this.drillOption,own=this.drill==='attack';
   const attacker=own?this.controlled:this.drillAttacker;
   const sign=own?-1:1;
-  const duration=this.drillVariation==='high'?1.86:this.drillVariation==='quick'?1.06:lane.time;
+  const duration=this.drillVariation==='high'?1.71:this.drillVariation==='quick'?.96:lane.time*.90;
   const height=lane.x>3?3.95:own?3.15:3.45;
   const target={x:sign*lane.x,y:height,z:-sign*lane.z};
   this.feed(this.players[own?0:6],target,duration,'set',2);
@@ -161,7 +161,7 @@ export class TrainingGame extends Game{
   const controlled=player===this.controlled;
   if(controlled){
    target=this.aimForDrill(target);
-   if(this.drill==='set')setPlan={height:Math.abs(target.x)>3?3.95:3.35,time:1.58};
+   if(this.drill==='set')setPlan={height:Math.abs(target.x)>3?3.95:3.35,time:1.42};
   }
   const hit=super.contact(player,target,power,forced,intendedId,button,setPlan);
   if(!hit||!controlled)return hit;

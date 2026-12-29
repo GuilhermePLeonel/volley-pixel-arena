@@ -10,7 +10,7 @@ export function makeBall(){
  const canvas=document.createElement('canvas');
  canvas.width=384;canvas.height=192;
  const ctx=canvas.getContext('2d');
- ctx.fillStyle='#ffda16';
+ ctx.fillStyle='#fff12e';
  ctx.fillRect(0,0,384,192);
  for(let column=-1;column<=3;column++){
   ctx.save();
@@ -22,7 +22,7 @@ export function makeBall(){
   ctx.bezierCurveTo(102,119,59,107,32,86);
   ctx.bezierCurveTo(8,67,9,28,-10,18);
   ctx.closePath();
-  ctx.fillStyle='#124bb4';
+  ctx.fillStyle='#245fcc';
   ctx.fill();
   ctx.lineWidth=2;
   ctx.strokeStyle='#193477';
@@ -34,7 +34,7 @@ export function makeBall(){
   ctx.bezierCurveTo(32,111,74,112,100,142);
   ctx.bezierCurveTo(126,172,141,167,137,184);
   ctx.closePath();
-  ctx.fillStyle='#124bb4';
+  ctx.fillStyle='#245fcc';
   ctx.fill();
   ctx.stroke();
   ctx.restore();
@@ -43,7 +43,7 @@ export function makeBall(){
  map.colorSpace=THREE.SRGBColorSpace;
  map.anisotropy=2;
  return new THREE.Mesh(new THREE.SphereGeometry(.24,24,16),
-  new THREE.MeshStandardMaterial({map,roughness:.71}));
+  new THREE.MeshStandardMaterial({map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.19,roughness:.64}));
 }
 
 // Small pixel-art official, separate from the athletes and the coach.

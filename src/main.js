@@ -97,7 +97,6 @@ function sound(type,position){
  if($('matchLoader').open)return;
  if(type==='point')view.showCoachReaction(position?.team,game.xandao);
  if(type==='impact'){
-  view.showImpact(position,game.flight?.playerId);
   if(audio)playExplosion(audio);
   return;
  }

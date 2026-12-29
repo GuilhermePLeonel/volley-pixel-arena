@@ -56,6 +56,11 @@ test('cortadas médias, máximas e azuis cruzam em linha reta e caem na mira cor
   assert.equal(g.rules.points[team],1);
   assert.ok(Math.abs(g.ball.x-target.x)<1e-9);
   assert.ok(Math.abs(g.ball.z-target.z)<1e-9);
+  if(power===1){
+   assert.ok(Math.abs(g.flight.end.x-target.x)<1e-9);
+   assert.equal(g.flight.end.y,target.y);
+   assert.ok(Math.abs(g.flight.end.z-target.z)<1e-9);
+  }
  }
 });
 

@@ -244,9 +244,6 @@ export class View{
   bubble.style.transform=`translate(${Math.round(best.x)}px,${Math.round(best.y)}px)`;
   bubble.style.setProperty('--tail-offset',`${clamp(anchor.x-best.x,22,w-22)}px`);
  }
- showImpact(position,playerId){
-  this.powerEffects.hit(position,this.playerMeshes[playerId]?.model.hands[1]);
- }
  box(x,y,z,w,h,d,color){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);m.receiveShadow=true;this.scene.add(m);return m}
  buildCourt(){
   this.box(0,-.38,0,34,.6,25,0x1b1b1b);

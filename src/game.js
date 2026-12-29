@@ -1,4 +1,4 @@
-import {clamp,clampPlayerX,dist,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED} from './physics.js';
+import {BALL_GRAVITY,clamp,clampPlayerX,dist,floorContactTime,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED} from './physics.js';
 import {Rules} from './rules.js';
 import {makePlayers,updateAI,chooseAIAttackTarget} from './ai.js';
 import {attackOption,isFront,legalReception,officialZone,orient,receptionFormation,rotations,serverIndex,servingFormation,settingZone} from './tactics.js';
@@ -91,9 +91,13 @@ export class Game{
  }
  trackFlight(kind,p,target){
   const b=this.ball;
+  this.finishComet(b.x,b.y,b.z);
   b.spinDirection*=-1;
   b.spin=b.spinDirection*(spinByTouch[kind]??1.4);
   this.flight={kind,team:p.team,playerId:p.id,started:this.clock,origin:{x:b.x,y:b.y,z:b.z},target:{...target}};
+ }
+ finishComet(x,y,z,time=this.clock){
+  if(this.flight?.comet&&!this.flight.end)this.flight.end={x,y,z,time};
  }
  debugSetup(rotation,server){
   this.rules.rotation=[rotation,rotation];this.rules.server=server;
@@ -198,6 +202,8 @@ export class Game{
   }
   this.trackFlight('serve',server,shot.destination);
   this.flight.special=manual?.special??false;
+  this.flight.comet=b.comet;
+  this.flight.gravity=shot.gravity;
   launch(b,shot.destination,shot.duration,shot.gravity);
   this.message=manual?(manual.special?'Saque especial azul':manual.strong?'Saque viagem potente':manual.jumping?'Saque viagem':'Saque parado'):'Rally em andamento';
   const impact={x:b.x,y:b.y,z:b.z};
@@ -281,6 +287,8 @@ export class Game{
    kind==='Levantamento'?'set':'pass',p,destination);
   const chargedImpact={x:b.x,y:b.y,z:b.z};
   this.flight.special=special;
+  this.flight.comet=b.comet;
+  this.flight.gravity=shot.gravity;
   launch(b,destination,shot.duration,shot.gravity);
   this.serveFlight=false;
   if(other){
@@ -322,7 +330,7 @@ export class Game{
   const shotKind=other?(attack?'attack':'free'):(touches===1?'pass':'set');
   const kind=blockedAngle?'Ataque sem ângulo':tip?'Largada':attack?'Ataque':
    other?'Bola enviada':touches===1?'Recepção':'Levantamento';
-  const destination={x:target.x,z:target.z,y:other?.3:1.35};
+  const destination={x:target.x,z:target.z,y:other?.3:shotKind==='set'?2.35:1.46};
   if(attack){
    const minimum=clamp(spikeLandingDepth(ball,direction),.5,9);
    const depth=direction*target.x;
@@ -400,7 +408,7 @@ export class Game{
   const choices=[target,...[.36,-.36].map(offset=>({x:target.x,z:clamp(target.z+offset*4.4,-3.95,3.95)}))];
   return choices.reduce((best,q)=>openSpace(q)>openSpace(best)+.24?q:best);
  }
- tryBlock(attackingTeam,crossY,crossZ){
+ tryBlock(attackingTeam,crossY,crossZ,crossTime=this.clock){
   const attack=this.flight;
   if(this.hitLock>=.5||!['attack','tip'].includes(attack?.kind)||crossY<2.57)return false;
   const team=1-attackingTeam;
@@ -412,6 +420,7 @@ export class Game{
   const defender=blockers.reduce((a,b)=>Math.abs(a.z-crossZ)<Math.abs(b.z-crossZ)?a:b);
   const direction=attackingTeam?1:-1, b=this.ball;
   const pace=Math.hypot(b.vx,b.vz);
+  this.finishComet(0,crossY,crossZ,crossTime);
   this.startBlueRecoil(defender);
   Object.assign(b,{x:direction*.035,y:crossY,z:crossZ,comet:false,pendingFault:null,
    targetTeam:attackingTeam});
@@ -456,6 +465,7 @@ export class Game{
  }
  point(team,reason){
   if(!this.ball.live)return;
+  this.finishComet(this.ball.x,this.ball.y,this.ball.z);
   this.ball.live=false;this.ball.comet=false;this.awaitUserServe=false;this.serveToss=false;
   if(!this.groundBounce)this.ball.spin=0;
   this.setTarget=null;this.rallyEnded=true;
@@ -596,60 +606,67 @@ export class Game{
  updateGroundBounce(dt){
   const bounce=this.groundBounce;
   if(!bounce)return;
+  const {x,y,z,vx,vy,vz,gravity}=bounce;
   stepBall(bounce,dt);
   const ball=this.ball;
-  ball.x=bounce.x;ball.z=bounce.z;
-  ball.y=Math.max(groundHeight,bounce.y);
-  if(bounce.y>groundHeight)return;
+  if(bounce.y>groundHeight){
+   Object.assign(ball,{x:bounce.x,y:bounce.y,z:bounce.z});
+   return;
+  }
+  const contact=clamp(floorContactTime(y-groundHeight,vy,gravity),0,dt);
+  Object.assign(bounce,{x:x+vx*contact,y:groundHeight,z:z+vz*contact});
+  Object.assign(ball,{x:bounce.x,y:bounce.y,z:bounce.z});
   bounce.remaining--;
   if(!bounce.remaining){
    this.groundBounce=null;
    ball.spin=0;
    return;
   }
-  bounce.y=groundHeight;
-  bounce.vy=Math.max(.55,-bounce.vy*.52);
-  bounce.vx*=.55;bounce.vz*=.55;
+  bounce.vy=Math.max(.42,-(vy-gravity*contact)*.56);
+  bounce.vx*=.62;bounce.vz*=.62;
  }
  updateBall(dt){
-  const b=this.ball,oldX=b.x,oldY=b.y,oldZ=b.z;
+  const b=this.ball,{x:oldX,y:oldY,z:oldZ,vx,vy,vz}=b,gravity=b.gravity??BALL_GRAVITY;
   stepBall(b,dt);
-  if(oldX!==0&&oldX*b.x<=0){
+  const floor=b.y<=groundHeight?clamp(floorContactTime(oldY-groundHeight,vy,gravity),0,dt):Infinity;
+  const cross=oldX!==0&&oldX*b.x<=0?-oldX/vx:Infinity;
+  if(cross<=Math.min(dt,floor)){
    const side=oldX<0?0:1;
-   const fraction=-oldX/(b.x-oldX);
-   const crossY=oldY+(b.y-oldY)*fraction;
-   const crossZ=oldZ+(b.z-oldZ)*fraction;
+   const crossY=oldY+vy*cross-.5*gravity*cross*cross;
+   const crossZ=oldZ+vz*cross;
    if(Math.abs(crossZ)>=4.5){
+    this.finishComet(0,crossY,crossZ,this.clock-dt+cross);
     this.notify('net');this.point(1-side,'Bola fora das antenas');return;
    }
    if(crossY<netHeight){
+    this.finishComet(0,crossY,crossZ,this.clock-dt+cross);
     this.notify('net');
     if(this.serveFlight||this.rules.side===side&&this.rules.touches>=3){
      this.point(1-side,this.serveFlight?'Saque na rede':'Terceiro toque na rede');return;
     }
-    Object.assign(b,{x:oldX,vx:b.vx*-.35,vy:Math.max(2.6,Math.abs(b.vy)*.4),gravity:9.8,
+    Object.assign(b,{x:side===0?-.001:.001,y:crossY,z:crossZ,vx:vx*-.35,
+     vy:Math.max(2.6,Math.abs(vy-gravity*cross)*.4),gravity:BALL_GRAVITY,
      comet:false,pendingFault:null,targetTeam:side});
     this.setTarget=null;
     if(this.flight)this.flight.kind='net';
     this.message='Bola na rede · ainda pode recuperar';
+    stepBall(b,dt-cross);
+    return;
    }else{
     if(b.pendingFault){
+     this.finishComet(0,crossY,crossZ,this.clock-dt+cross);
      const {team,reason}=b.pendingFault;b.pendingFault=null;
      this.point(1-team,reason);return;
     }
-    if(this.tryBlock(side,crossY,crossZ))return;
+    if(this.tryBlock(side,crossY,crossZ,this.clock-dt+cross))return;
    }
   }
-  if(b.y<=groundHeight){
-   if((b.comet||this.flight?.target?.y===groundHeight)&&oldY>groundHeight){
-    const fraction=(oldY-groundHeight)/(oldY-b.y);
-    b.x=oldX+(b.x-oldX)*fraction;
-    b.z=oldZ+(b.z-oldZ)*fraction;
-   }
-   b.y=groundHeight;
+  if(floor<=dt){
+   Object.assign(b,{x:oldX+vx*floor,y:groundHeight,z:oldZ+vz*floor});
+   this.finishComet(b.x,b.y,b.z,this.clock-dt+floor);
    const drift=Math.min(.28,3.4/(Math.hypot(b.vx,b.vz)||1));
    this.groundBounce={x:b.x,y:b.y,z:b.z,vx:b.vx*drift,vz:b.vz*drift,
-    vy:clamp(-b.vy*.34,1.55,3.35),gravity:12,remaining:3};
+    vy:clamp(-(vy-gravity*floor)*.40,1.25,3.35),gravity:BALL_GRAVITY,remaining:3};
    const inside=Math.abs(b.x)<=9+1e-9&&Math.abs(b.z)<=4.5+1e-9;
    const winner=inside?(b.x<0?1:0):(this.rules.lastTouchTeam===null?0:1-this.rules.lastTouchTeam);
    this.point(winner,inside?'Bola no chão':'Bola fora');
