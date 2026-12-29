@@ -1,6 +1,6 @@
 # VOLLEY RINO
 
-Protótipo de vôlei de quadra para navegador, com quadra 3D em perspectiva vista de cima e atrás do time e personagens e bola desenhados como sprites pixelados. É um MVP arcade: **não é uma simulação completa das regras FIVB**.
+Protótipo de vôlei de quadra para navegador, com quadra em perspectiva, atletas 3D articulados e bola 3D. A jogabilidade arcade usa regras simplificadas.
 
 ## Executar localmente
 
@@ -19,6 +19,12 @@ npm run preview
 ```
 
 O diretório `dist/` contém os arquivos estáticos. `npm run preview` serve esse build para conferência; use `npm run dev` durante a edição.
+
+### Estúdio 3D
+
+Com o servidor de desenvolvimento aberto, acesse [`/studio.html`](http://127.0.0.1:5173/studio.html). A página permite inspecionar os atletas por posição, conferir uniformes, testar as animações quadro a quadro e isolar a bola para ver o giro e os tipos de voo.
+
+Na prévia de atletas, mova com WASD ou com as setas e clique com o botão direito no chão para testar o mergulho naquele ponto. Os controles de proporção afetam a prévia. Os modelos compartilhados ficam em `src/player-model.js` e `src/court-art.js`.
 
 ### Atualizar o código local
 

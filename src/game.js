@@ -1,4 +1,4 @@
-import {BALL_GRAVITY,clamp,clampPlayerX,dist,floorContactTime,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED} from './physics.js';
+import {BALL_GRAVITY,clamp,clampPlayerX,dist,floorContactTime,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED,PLAYER_JUMP_SPEED as playerJumpSpeed,PLAYER_JUMP_GRAVITY as jumpGravity} from './physics.js';
 import {Rules} from './rules.js';
 import {makePlayers,updateAI,chooseAIAttackTarget} from './ai.js';
 import {attackOption,isFront,legalReception,officialZone,orient,receptionFormation,rotations,serverIndex,servingFormation,settingZone} from './tactics.js';
@@ -8,9 +8,6 @@ import {matchTeams} from './teams.js';
 import {jumpLandingProgress} from './jump-animation.js';
 
 const groundHeight=.24;
-// Scaling both the launch speed and gravity increases height without changing jump timing.
-const playerJumpSpeed=8.6*JUMP_HEIGHT_SCALE;
-const jumpGravity=16*JUMP_HEIGHT_SCALE;
 const powerWindowHalf=.23;
 const desktopSpeed=5.2;
 const runUpDuration=.15;

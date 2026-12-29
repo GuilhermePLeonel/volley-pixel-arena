@@ -2,6 +2,9 @@ export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const MAX_SPIKE_SPEED=20;
 export const JUMP_HEIGHT_SCALE=1.38;
+// Scaling both launch speed and gravity changes height without changing jump timing.
+export const PLAYER_JUMP_SPEED=8.6*JUMP_HEIGHT_SCALE;
+export const PLAYER_JUMP_GRAVITY=16*JUMP_HEIGHT_SCALE;
 export const PLAYER_NET_GAP=1.02;
 export const BALL_GRAVITY=9.81;
 export const clampPlayerX=(x,team)=>team?clamp(x,PLAYER_NET_GAP,10.4):clamp(x,-10.4,-PLAYER_NET_GAP);
