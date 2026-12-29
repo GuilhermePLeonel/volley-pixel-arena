@@ -11,26 +11,12 @@ import {playVictory,victoryMarkup} from './celebration.js';
 import {athletesForRole,athleteById} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
 import {drills,serveGuide} from './training-options.js';
-import teamReference from './assets/equipe-referencia-menu.webp';
 import rinoIcon from './assets/volley-rino.png';
-const athletePortraits=import.meta.glob('./assets/retratos/*.png',{eager:true,query:'?url',import:'default'});
-import ultraAtlasOne from './assets/ultra/roster-1.webp';
-import ultraAtlasTwo from './assets/ultra/roster-2.webp';
-const ultraAtlases=[ultraAtlasOne,ultraAtlasTwo];
-const ultraRoster=[
- ['thiago','gaga','joao','ryan','leonel','gn'],
- ['bahia','felipe-potter','pele','ronan','lucas','lionel'],
-];
-const ultraFaces=new Map(ultraRoster.flatMap((group,index)=>group.map((id,cell)=>[id,{
- url:ultraAtlases[index],
- x:cell%3*50,
- y:cell<3?0:100,
-}])));
 const app=document.querySelector('#app');
-app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="topbar"><div class="brand"><img class="brand-mark" src="${rinoIcon}" alt=""><div><b>VOLLEY <em>RINO</em></b><small>ARENA · 2.5D</small></div></div><div class="top-right"><span class="live-dot"></span><span class="venue">QUADRA CENTRAL</span><span class="divider"></span> <button id="helpBtn">CONTROLES</button></div></header><main id="menu" class="menu"><div class="menu-intro"><div class="eyebrow"><span></span> O JOGO É SEU</div><h1>ENTRE<br><span class="title-line">EM <i>QUADRA.</i></span></h1><p>Monte sua jogada, encontre o espaço e faça a bola cair. Uma experiência de vôlei em 2.5D para jogar no navegador.</p></div><div class="menu-setup"><div class="team-selectors">
+app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="topbar"><div class="brand"><img class="brand-mark" src="${rinoIcon}" alt=""><div><b>VOLLEY <em>RINO</em></b><small>ARENA · 3D</small></div></div><div class="top-right"><span class="live-dot"></span><span class="venue">QUADRA CENTRAL</span><span class="divider"></span> <button id="helpBtn">CONTROLES</button></div></header><main id="menu" class="menu"><div class="menu-intro"><div class="eyebrow"><span></span> O JOGO É SEU</div><h1>ENTRE<br><span class="title-line">EM <i>QUADRA.</i></span></h1><p>Monte sua jogada, encontre o espaço e faça a bola cair. Uma experiência de vôlei em 3D para jogar no navegador.</p></div><div class="menu-setup"><div class="team-selectors">
  <div class="fixed-team"><small>SEU TIME</small><strong>${homeTeam.name}</strong></div>
  <label>ADVERSÁRIO<select id="rivalTeam"></select></label>
-</div><div class="menu-grid"><label>POSIÇÃO<select id="role"><option>Ponteiro</option><option>Levantador</option><option>Oposto</option><option>Central</option><option>Líbero</option></select></label><label>ATLETA<select id="athlete"></select></label><label>DIFICULDADE<select id="difficulty"><option>Normal</option><option>Fácil</option><option>Difícil</option></select></label></div><div class="athlete-card"><div id="athletePortrait" class="athlete-portrait" role="img"></div><div><small>ATLETA SELECIONADO</small><strong id="athleteName"></strong><span id="athletePosition"></span><span id="coachName" class="coach-name">TÉCNICO · JEFFERSON</span></div></div><div class="menu-actions"><button id="play" class="primary">JOGAR PARTIDA <span>↗</span></button><button id="train" class="secondary">TREINAR</button><button id="career" class="secondary">CARREIRA</button><button id="supercopa" class="secondary" type="button">SUPERCOPA</button></div><label class="check"><input id="quick" type="checkbox" checked> PARTIDA RÁPIDA <span>· SET ATÉ 7 PONTOS</span></label><div class="menu-note"><b>01 / PROTÓTIPO JOGÁVEL</b><span>TECLADO + MOUSE</span></div></div></main><div id="hud" class="hud hidden">
+</div><div class="menu-grid"><label>POSIÇÃO<select id="role"><option>Ponteiro</option><option>Levantador</option><option>Oposto</option><option>Central</option><option>Líbero</option></select></label><label>ATLETA<select id="athlete"></select></label><label>DIFICULDADE<select id="difficulty"><option>Normal</option><option>Fácil</option><option>Difícil</option></select></label></div><div class="athlete-card"><div><small>ATLETA SELECIONADO</small><strong id="athleteName"></strong><span id="athletePosition"></span><span id="coachName" class="coach-name">TÉCNICO · JEFFERSON</span></div></div><div class="menu-actions"><button id="play" class="primary">JOGAR PARTIDA <span>↗</span></button><button id="train" class="secondary">TREINAR</button><button id="career" class="secondary">CARREIRA</button><button id="supercopa" class="secondary" type="button">SUPERCOPA</button></div><label class="check"><input id="quick" type="checkbox" checked> PARTIDA RÁPIDA <span>· SET ATÉ 7 PONTOS</span></label><div class="menu-note"><b>01 / PROTÓTIPO JOGÁVEL</b><span>TECLADO + MOUSE</span></div></div></main><div id="hud" class="hud hidden">
  <div class="hud-top">
   <div class="scoreboard">
    <div class="score" aria-label="Placar">
@@ -78,7 +64,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  </div>
 </div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupPause" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Toque no botão maior para bater ou arraste nele para ajustar a mira antes de soltar. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Mire no chão com o mouse e clique com o botão esquerdo para tocar.</p><p>No chão, o toque para o outro lado sai como largada. No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O contorno dourado indica o ápice. Para a cortada especial, corra antes de pular e acerte no ápice. No saque, o brilho indica a janela de força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
 <aside id="superCutIn" class="super-cut-in hidden" aria-label="Cortada especial">
- <div class="super-panel"><div id="superPortrait" class="super-portrait" role="img"></div><strong id="superTitle">ATAQUE ESPECIAL</strong></div>
+ <div class="super-panel"><strong id="superTitle">ATAQUE ESPECIAL</strong></div>
 </aside>
 <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div>
  <h2 id="resultTitle"></h2><div id="resultContent"></div>
@@ -269,28 +255,9 @@ function finishMatch(){
   showResult(won?'VITÓRIA':'DERROTA',`<p>${won?'Próximo adversário':'Revanche'} · ${next.name}</p>`,won?'PRÓXIMA PARTIDA':'TENTAR DE NOVO',()=>start('career'));
  }
 }
-function setPortrait(portrait,athlete){
- const portraitUrl=athletePortraits['./assets/retratos/'+athlete.id+'.png'];
- portrait.classList.toggle('is-closeup',Boolean(portraitUrl));
- portrait.style.backgroundImage='url('+(portraitUrl||teamReference)+')';
- if(portraitUrl){
-  portrait.style.aspectRatio='1 / 1';
-  portrait.style.backgroundSize='150%';
-  portrait.style.backgroundPosition='50% 14%';
- }else{
-  const [x,y,width,height]=athlete.portrait;
-  const sheetWidth=1774,sheetHeight=887;
-  portrait.style.aspectRatio=width+' / '+height;
-  portrait.style.backgroundSize=(sheetWidth/width)*100+'% '+(sheetHeight/height)*100+'%';
-  portrait.style.backgroundPosition=x/(sheetWidth-width)*100+'% '+y/(sheetHeight-height)*100+'%';
- }
- portrait.setAttribute('aria-label','Retrato de '+athlete.name);
-}
-
 function updateAthleteCard(){
  const athlete=athleteById($('athlete').value);
  if(!athlete)return;
- setPortrait($('athletePortrait'),athlete);
  $('athleteName').textContent=athlete.name;
  $('athletePosition').textContent=athlete.role;
 }
@@ -379,9 +346,6 @@ async function start(nextMode){
   view.resetMatchArt(nextGame);
   view.setVenue(fixture?.id);
   view.render(nextGame,nextGame.xandao?0:null);
-  const face=ultraFaces.get(nextGame.controlled.athleteId);
-  if(face?.url)new Image().src=face.url;
-
   game=nextGame;
   mode=nextMode;
   resultHandled=false;
@@ -606,15 +570,6 @@ function updateCutIn(){
   const title=cutIn.kind==='serve'?'SAQUE ESPECIAL AZUL':'ATAQUE ESPECIAL';
   $('superTitle').textContent=title;
   panel.setAttribute('aria-label',title);
-  const athlete=athleteById(game.players[cutIn.playerId].athleteId);
-  const face=ultraFaces.get(athlete?.id);
-  const portrait=$('superPortrait');
-  portrait.classList.toggle('hidden',!face?.url);
-  if(face?.url){
-   portrait.style.backgroundImage='url('+face.url+')';
-   portrait.style.backgroundPosition=face.x+'% '+face.y+'%';
-   portrait.setAttribute('aria-label',athlete.name+' · '+title.toLowerCase());
-  }
   panel.style.setProperty('--cut-in-time',cutIn.duration+'s');
  }
  displayedCutIn=cutIn;

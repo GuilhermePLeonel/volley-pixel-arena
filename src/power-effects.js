@@ -1,65 +1,5 @@
 import * as THREE from 'three';
 
-const outlineUniforms=[
- 'uniform vec3 powerTint;',
- 'uniform vec3 powerHighlight;',
- 'uniform float powerGlow;',
- 'uniform vec4 frameBounds;',
- 'float atlasAlpha(vec2 uv) {',
- ' return texture2D(map, clamp(uv, frameBounds.xy, frameBounds.zw)).a;',
- '}',
- 'float rimAlpha(vec2 uv, float radius) {',
- ' vec2 r = vec2(radius, 0.0);',
- ' vec2 d = vec2(radius * 0.707);',
- ' float a = max(atlasAlpha(uv + r), atlasAlpha(uv - r));',
- ' a = max(a, max(atlasAlpha(uv + r.yx), atlasAlpha(uv - r.yx)));',
- ' a = max(a, max(atlasAlpha(uv + d), atlasAlpha(uv - d)));',
- ' return max(a, max(atlasAlpha(uv + vec2(d.x, -d.y)), atlasAlpha(uv + vec2(-d.x, d.y))));',
- '}',
-].join('\n');
-const outlineFragment=[
- 'float base = atlasAlpha(vMapUv);',
- 'float inner = clamp(rimAlpha(vMapUv, 0.0035) - base, 0.0, 1.0);',
- 'float outer = clamp(rimAlpha(vMapUv, 0.0073) - base, 0.0, 1.0);',
- 'diffuseColor = vec4(mix(powerTint, powerHighlight, inner), max(inner, outer * 0.58) * powerGlow);',
-].join('\n');
-
-function makeOutline(scene,map){
- const uniforms={powerTint:{value:new THREE.Color()},powerHighlight:{value:new THREE.Color()},
-  powerGlow:{value:1},frameBounds:{value:new THREE.Vector4()}};
- const material=new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,depthTest:false});
- material.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,uniforms);
-  shader.fragmentShader=shader.fragmentShader
-   .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+outlineUniforms)
-   .replace('#include <map_fragment>',outlineFragment);
- };
- const sprite=new THREE.Sprite(material);
- sprite.renderOrder=12;
- sprite.visible=false;
- scene.add(sprite);
- return {sprite,uniforms};
-}
-
-function drawOutline(outline,source,tint,highlight,time){
- const {sprite,uniforms}=outline;
- sprite.visible=Boolean(source?.visible);
- if(!sprite.visible)return;
- const {position,scale,center,material:{map,rotation}}=source;
- sprite.position.copy(position);
- sprite.scale.copy(scale);
- sprite.center.copy(center);
- sprite.material.map=map;
- sprite.material.rotation=rotation;
- const {offset,repeat}=map;
- const edge=.0006;
- uniforms.frameBounds.value.set(Math.min(offset.x,offset.x+repeat.x)+edge,offset.y+edge,
-  Math.max(offset.x,offset.x+repeat.x)-edge,offset.y+repeat.y-edge);
- uniforms.powerTint.value=tint;
- uniforms.powerHighlight.value=highlight;
- uniforms.powerGlow.value=.78+.22*(.5+.5*Math.sin(time*18));
-}
-
 function blueFlameTexture(){
  const canvas=document.createElement('canvas');
  canvas.width=canvas.height=96;
@@ -114,17 +54,8 @@ function shockwaveTexture(){
 }
 
 export class PowerEffects {
- constructor(scene,map){
-  this.scene=scene;
+ constructor(scene){
   this.blueFire=blueFlameTexture();
-  this.gold=new THREE.Color(0xffb323);
-  this.goldLight=new THREE.Color(0xfff3a4);
-  this.blue=new THREE.Color(0x25aaff);
-  this.blueLight=new THREE.Color(0xbef9ff);
-  this.purple=new THREE.Color(0xa13bff);
-  this.purpleLight=new THREE.Color(0xe5aeff);
-  this.outline=makeOutline(scene,map);
-  this.recoilOutlines=[];
   this.aura=Array.from({length:10},()=>{
    const spark=new THREE.Sprite(new THREE.SpriteMaterial({map:this.blueFire,transparent:true,depthWrite:false,
     depthTest:false,blending:THREE.AdditiveBlending}));
@@ -143,18 +74,10 @@ export class PowerEffects {
    return wave;
   });
  }
- updateRecoil(sources,time){
-  for(const [i,source] of sources.entries()){
-   const outline=this.recoilOutlines[i]??=makeOutline(this.scene,source.material.map);
-   drawOutline(outline,source,this.purple,this.purpleLight,time);
-  }
-  for(let i=sources.length;i<this.recoilOutlines.length;i++)this.recoilOutlines[i].sprite.visible=false;
- }
  update(source,cinematic,time,progress=0){
-  drawOutline(this.outline,source,cinematic?this.blue:this.gold,cinematic?this.blueLight:this.goldLight,time);
   for(const spark of this.aura)spark.visible=Boolean(source?.visible&&cinematic);
   for(const wave of this.waves)wave.visible=false;
-  if(!this.outline.sprite.visible||!cinematic)return;
+  if(!source?.visible||!cinematic)return;
   const {position}=source;
   const flare=Math.sin(Math.PI*Math.min(1,progress*1.12));
   for(const [i,wave] of this.waves.entries()){
