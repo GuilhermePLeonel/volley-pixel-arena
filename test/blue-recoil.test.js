@@ -16,7 +16,7 @@ function incoming(game,receiver,kind,special,vx,vz){
  game.hitLock=0;
 }
 
-test('receptor da cortada azul desliza por meio segundo e fica parado por mais 0,3 s',()=>{
+test('receptor da cortada azul voa e se recupera um segundo após cair',()=>{
  const game=makeGame(),receiver=game.players[8];
  Object.assign(receiver,{x:4,z:-1});
  incoming(game,receiver,'attack',true,24,18);
@@ -28,10 +28,12 @@ test('receptor da cortada azul desliza por meio segundo e fica parado por mais 0
  advance(game,15);
  assert.ok(receiver.x>4&&receiver.z>-1);
  assert.ok(Math.abs((receiver.x-4)*18-(receiver.z+1)*24)<1e-9);
- advance(game,15);
+ assert.ok(receiver.y>1);
+ advance(game,21);
+ assert.ok(receiver.y<1e-8);
  const position=[receiver.x,receiver.z];
- assert.ok(Math.abs(Math.hypot(receiver.x-4,receiver.z+1)-2.6)<1e-9);
- advance(game,17);
+ assert.ok(Math.abs(Math.hypot(receiver.x-4,receiver.z+1)-4.4)<1e-9);
+ advance(game,59);
  assert.deepEqual([receiver.x,receiver.z],position);
  assert.ok(receiver.recoil);
  game.jump(receiver);
@@ -50,10 +52,10 @@ test('saque azul impede movimento do usuário e para na borda sem desviar do rum
  game.aim={x:-2,z:0};
  assert.ok(game.userTouch());
  game.keys.w=true;
- advance(game,30);
+ advance(game,36);
  assert.ok(Math.abs(receiver.z-5.6)<1e-9);
  assert.ok(Math.abs(receiver.x+10.15)<1e-9);
- advance(game,17);
+ advance(game,59);
  assert.ok(Math.abs(receiver.x+10.15)<1e-9);
  advance(game,2);
  assert.equal(receiver.recoil,null);

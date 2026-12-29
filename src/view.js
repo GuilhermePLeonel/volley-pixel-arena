@@ -314,33 +314,41 @@ export class View{
  render(game,warmup=null,canPlay=false){
   const now=performance.now(),dt=Math.min((now-this.lastRender)/1000,.1);
   this.lastRender=now;
-  const cutIn=game.specialCutIn;
-  const phase=cutIn?1-cutIn.remaining/cutIn.duration:0;
-  const focus=cutIn?Math.sin(Math.PI*phase):0;
-  const attacker=cutIn?game.players[cutIn.playerId]:null;
-  const worldDt=cutIn?0:dt;
-  this.updateCoaches(game,worldDt);
+  this.updateCoaches(game,dt);
   const desired=game.ball.live?THREE.MathUtils.clamp(game.ball.z*.045,-.22,.22):0;
-  this.cameraYaw+=(desired-this.cameraYaw)*(1-Math.exp(-worldDt*1.8));
-  const depth=27-.45*focus;
-  this.camera.position.set(-depth*Math.cos(this.cameraYaw),20-.28*focus,depth*Math.sin(this.cameraYaw));
+  this.cameraYaw+=(desired-this.cameraYaw)*(1-Math.exp(-dt*1.8));
+  const depth=27;
+  this.camera.position.set(-depth*Math.cos(this.cameraYaw),20,depth*Math.sin(this.cameraYaw));
   this.camera.lookAt(0,0,0);
-  this.stands.update(worldDt,this.camera);
+  // Use render time so the kick plays through hit stop.
+  const flight=game.flight;
+  if(flight!==this.lastFlight){
+   this.lastFlight=flight;
+   if(flight?.comet&&flight.kind==='attack'&&warmup===null){
+    this.kickStart=now;
+    this.kickStrength=flight.special?.39:.24;
+   }
+  }
+  const kick=(now-this.kickStart)/270;
+  if(kick<1){
+   const amplitude=this.kickStrength*(1-kick)**2;
+   this.camera.translateX(amplitude*Math.cos(27*kick));
+   this.camera.translateY(amplitude*.78*Math.sin(36*kick-.7));
+  }
+  this.stands.update(dt,this.camera);
   game.cameraYaw=this.cameraYaw;
-  const powered=canPlay&&game.inPowerWindow()&&(game.awaitUserServe||game.ball.live);
   for(const [i,p] of game.players.entries()){
    const {model,shadow,marker,aura}=this.playerMeshes[i];
    model.root.visible=shadow.visible=marker.visible=!p.inactive;
    if(p.inactive){aura.mesh.visible=false;continue;}
    model.root.position.set(p.x,.09+p.y,p.z);
    const controlled=p===game.controlled&&!game.liberoOff;
-   const flight=game.flight,age=flight?game.clock-flight.started:Infinity;
-   const charged=flight?.comet&&flight.playerId===p.id&&age<.26;
-   const palette=charged?(flight.special?'blue':'gold'):controlled&&powered?'gold':p.recoil?'violet':null;
    model.setUniform(game.teams[p.team],p.athleteId,p.role==='Líbero');
-   model.update(p,{dt:p===attacker?dt:worldDt,time:game.clock,frozenHit:p===attacker,
-    flight,clock:game.clock});
-   aura.update(model.root,this.camera,warmup===null?palette:null,now/1000,charged?Math.min(1,(.26-age)*8):.87);
+   // Keep the contact pose even if another player has already returned the ball.
+   const held=p.hitHold?.flight;
+   model.update(p,{dt,time:game.clock,frozenHit:!!held,
+    flight:held??flight,clock:held?.started??game.clock});
+   aura.update(model.root,this.camera,warmup===null&&p.recoil?'violet':null,now/1000,.87);
    shadow.position.set(p.x,.1,p.z);
    shadow.scale.setScalar(model.root.scale.x*(1-p.y*.12));
    marker.position.set(p.x,.11,p.z);
@@ -361,7 +369,7 @@ export class View{
   this.renderer.render(this.scene,this.camera);
  }
  updateShotPreview(game){
-  const shot=game.specialCutIn?null:game.previewShot();
+  const shot=game.controlled.hitHold?null:game.previewShot();
   const points=[];
   if(shot){
    const {destination,duration,gravity}=shot;

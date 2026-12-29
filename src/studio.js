@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {BallModel} from './court-art.js';
 import {PlayerModel} from './player-model.js';
-import {PlayerAura} from './player-aura.js';
 import {athletesForRole} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
 import {ballClips,ballPreview,playerClips,playerPreview} from './studio-motion.js';
@@ -51,7 +50,7 @@ const grid=new THREE.GridHelper(14,28,0x79777a,0x535761);
 grid.position.y=.003;
 scene.add(grid);
 
-const model=new PlayerModel(),ball=new BallModel(),aura=new PlayerAura(scene);
+const model=new PlayerModel(),ball=new BallModel();
 scene.add(model.root,ball.root);
 const modelScale=model.root.scale.x;
 const playerShadow=groundDisc(new THREE.CircleGeometry(.40,32),0x13161b,.32);
@@ -291,7 +290,6 @@ renderer.setAnimationLoop(now=>{
   playerShadow.position.set(player.x,.012,player.z);
   playerShadow.material.opacity=.32/(1+player.y*.56);
  }
- aura.update(model.root,camera,player&&clip==='attack'&&time>.63&&time<1.02?'gold':null,now/1000);
  ball.root.visible=ballShadow.visible=Boolean(ballState);
  if(ballState){
   ball.update(ballState,time,mode==='ball'&&clip==='spin');

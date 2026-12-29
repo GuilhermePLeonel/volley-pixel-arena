@@ -115,13 +115,13 @@ export function updateAI(game,dt){
   const state=game.teamTactics[team];
   const plan=createTeamPlan(game,own,path,speed);
   const assignedPlayer=game.setTarget?.team===team&&rules.side===team&&rules.touches===2?
-   own.find(p=>p.id===game.setTarget.playerId&&!p.recoil):null;
+   own.find(p=>p.id===game.setTarget.playerId&&!p.hitHold&&!p.recoil):null;
   const assigned=assignedPlayer?.id??null;
   const human=own.find(p=>p===game.controlled&&!game.liberoOff);
   const touches=rules.side===team?rules.touches:0;
   const humanReady=!!human&&!human.dive&&!game.touchAiming&&touches<2&&path.some((q,i)=>
    i>0&&q.t<=.3&&q.y<path[i-1].y&&q.y<2.55&&q.y>.5&&dist(human,q)<.6);
-  const eligible=own.filter(p=>!p.recoil&&(assigned!==null?p===assignedPlayer:p!==human||humanReady));
+  const eligible=own.filter(p=>!p.hitHold&&!p.recoil&&(assigned!==null?p===assignedPlayer:p!==human||humanReady));
   const flight=game.flight;
   const fromOpponent=flight&&flight.team!==team;
   const reaction=game.difficulty==='Muito difícil'?.08:game.difficulty==='Fácil'?.23:game.difficulty==='Difícil'?.12:.18;
@@ -137,7 +137,7 @@ export function updateAI(game,dt){
   state.blockers=plan.blockers.map(p=>p.id);
   state.settingGoal=plan.settingGoal;
   for(const p of own){
-   if(p.recoil){
+   if(p.hitHold||p.recoil){
     p.phase=plan.phase;
     p.responsibility='Recuperar do impacto';
     p.contactPriority=0;

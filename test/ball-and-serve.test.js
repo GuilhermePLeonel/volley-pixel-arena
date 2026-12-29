@@ -218,7 +218,13 @@ test('dois acionamentos de salto lançam a bola e permitem um saque especial em 
  assert.equal(g.serveToss,false);
  assert.equal(g.serveFlight,true);
  assert.equal(g.flight.special,true);
- assert.equal(g.specialCutIn.kind,'serve');
- step(111);
+ assert.equal(p.hitHold.flight.kind,'serve');
+ const x=g.ball.x;
+ step(1);
+ assert.equal(g.ball.x,x);
+ assert.ok(p.hitHold);
+ step(30);
+ assert.notEqual(g.ball.x,x);
+ step(80);
  assert.equal(impacts[0].special,true);
 });

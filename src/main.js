@@ -450,7 +450,7 @@ async function openSupercopa(){
 $('helpBtn').onclick=()=>{touch.reset();$('help').classList.remove('hidden');if(active)game.paused=true};
 $('closeHelp').onclick=()=>{$('help').classList.add('hidden');if(active)game.paused=false};
 
-function canPlay(){return active&&!$('matchLoader').open&&!game.paused&&!game.rules.over&&warmup<=0&&!game.liberoOff&&!game.specialCutIn&&!game.controlled.recoil}
+function canPlay(){return active&&!$('matchLoader').open&&!game.paused&&!game.rules.over&&warmup<=0&&!game.liberoOff&&!game.controlled.hitHold&&!game.controlled.recoil}
 function setAim(x,y,mobile=false){
  const point=view.pointer(x,y);
  if(!point)return;
@@ -498,7 +498,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput(
 function bindCourtInput(canvas){
  canvas.addEventListener('contextmenu',e=>e.preventDefault());
  canvas.addEventListener('pointermove',e=>{
-  if(!active||game.specialCutIn)return;
+  if(!active)return;
   if(e.pointerType==='touch'){
    if(e.buttons)setAim(e.clientX,e.clientY,true);
   }else if(!game.touchAiming)setAim(e.clientX,e.clientY);

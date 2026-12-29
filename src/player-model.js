@@ -126,7 +126,13 @@ const blockMotion=[[0,plant],[.19,rise],[.36,wall],[.62,wall],[.91,setReady],[1,
 const blockContact=[[0,wall],[.39,wall],[.78,setReady],[1,ready]];
 const diveMotion=[[0,dig],[.27,dive],[.57,dive],[1,ready]];
 const tossMotion=[[0,serveHold],[.62,toss],[1,ready]];
-const recoilMotion=[[0,recoil],[.61,land],[1,ready]];
+// Hands follow the torso, shoes are in ground space. Stagger their inertia.
+const tossed=pose([.55,-1.04,-.45],[-.87,.53,.45],[.6,-.31,.64],[-.31,.42,.96],[.53,.18,.48]);
+const flail=pose([.48,-1.83,.38],[-.61,.26,.59],[.91,.52,.32],[-.49,1.23,.59],[.27,.62,1.01]);
+const down=pose([.29,-1.56,0],[-.78,.22,-.16],[.69,-.19,-.16],[-.4,.12,.9],[.32,.12,.72]);
+const bounce=pose([.39,-1.42,-.08],[-.8,.16,.03],[.72,-.14,.19],[-.43,.48,.81],[.29,.28,.73]);
+const recoilMotion=[[0,recoil],[.45,tossed],[.77,flail],[1,down],[1.11,bounce],[1.24,down],
+ [1.72,down],[1.86,land],[2,ready]];
 
 function sample(frames,time,out){
  const next=frames.findIndex(([at])=>at>time);
@@ -210,11 +216,12 @@ export class PlayerModel {
   let facing=warmup||p.dive?p.facing:p.team?Math.PI:0;
   if((attacking||serving)&&justHit)facing=Math.atan2(flight.target.z-p.z,flight.target.x-p.x);
   else if(p.action==='run'&&!action&&!airborne&&p.jumpProgress==null)facing=p.facing;
+  if(p.recoil)facing=p.recoil.facing;
   const turn=Math.PI/2-facing-this.root.rotation.y;
   this.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(frozenHit?1:1-Math.exp(-dt*15));
 
   const t=unit(1-p.actionTime/.55),target=this.target;
-  if(p.recoil)sample(recoilMotion,p.recoil.slideProgress,target);
+  if(p.recoil)sample(recoilMotion,p.recoil.progress+p.recoil.groundTime,target);
   else if(attacking)sample(spikeMotion,t,target);
   else if(serving)sample(serveMotion,t,target);
   else if(action==='pass')sample(passMotion,t,target);
@@ -248,6 +255,11 @@ export class PlayerModel {
   this.trunk.scale.set(.255*(1+.17*compression-.07*stretch),.333*(1-.25*compression+.16*stretch),.205);
   this.headPivot.position.y=.86-.085*compression+.060*stretch;
   this.headPivot.rotation.set(-lean*.36,-twist*.24,twist*.16);
+  if(p.recoil){
+   const {progress,groundTime}=p.recoil;
+   const limp=smooth(unit(progress*2))*(1-smooth(unit((groundTime-.72)/.24)));
+   this.headPivot.rotation.set(.12*limp,limp*(.58+.22*Math.sin(progress*12)),.28*limp);
+  }
   this.hands[0].position.fromArray(this.pose,3);
   this.hands[1].position.fromArray(this.pose,6);
   for(const [index,foot] of this.feet.entries()){

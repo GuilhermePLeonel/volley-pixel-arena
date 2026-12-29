@@ -89,7 +89,7 @@ test('só corrida de aproximação real seguida de acerto no ápice ativa a cort
  const strong=jumpAttack();
  assert.equal(strong.ball.comet,true);
  assert.equal(strong.flight.special,false);
- assert.equal(jumpAttack({run:true,peak:false}).specialCutIn,null);
+ assert.equal(jumpAttack({run:true,peak:false}).controlled.hitHold,null);
  assert.equal(jumpAttack({run:true,moveAtBoundary:true}).flight.special,false);
 
  const impacts=[];
@@ -98,21 +98,25 @@ test('só corrida de aproximação real seguida de acerto no ápice ativa a cort
  assert.ok(Math.hypot(special.ball.vx,special.ball.vy,special.ball.vz)>Math.hypot(strong.ball.vx,strong.ball.vy,strong.ball.vz));
  for(const shot of [strong,special]){
   const {ball,clock}=shot;
-  const initial={x:ball.x,y:ball.y,z:ball.z};
-  assert.equal(shot.specialCutIn.duration,.4);
-  assert.equal(shot.specialCutIn.special,shot.flight.special);
+  const initial=[ball.x,ball.y,ball.z,ball.angle,ball.spin];
+  const p=shot.controlled,height=p.y;
+  assert.equal(p.hitHold.remaining,.4);
+  assert.equal(p.hitHold.flight,shot.flight);
   assert.equal(ball.impact.ground,false);
   assert.ok(ball.impact.strength>=.24&&ball.impact.time===clock);
   assert.equal(shot.userTouch(),false);
   for(let i=0;i<24;i++){
-   assert.ok(shot.specialCutIn);
+   assert.ok(p.hitHold);
    shot.update(frame);
-   assert.deepEqual({x:ball.x,y:ball.y,z:ball.z},initial);
-   assert.equal(shot.clock,clock);
+   assert.equal(p.y,height);
+   assert.equal(p.actionTime,.55);
+   assert.ok(shot.clock>clock);
+   assert.deepEqual([ball.x,ball.y,ball.z,ball.angle,ball.spin],initial);
   }
-  assert.equal(shot.specialCutIn,null);
+  assert.equal(p.hitHold,null);
   shot.update(frame);
-  assert.notEqual(ball.x,initial.x);
+  assert.ok(p.y<height);
+  assert.notEqual(ball.x,initial[0]);
  }
  assert.equal(impacts.length,1);
  assert.equal(impacts[0].special,true);
@@ -151,10 +155,15 @@ test('rival pode lançar cometa mais rápido na janela alta sem congelar a parti
  try{Math.random=()=>.07;assert.ok(g.aiHit(rival));}
  finally{Math.random=random;}
  assert.equal(g.flight.special,true);
- assert.equal(g.specialCutIn,null);
+ assert.ok(rival.hitHold);
+ assert.equal(g.controlled.hitHold,null);
  assert.equal(impacts[0].special,true);
  assert.ok(Math.hypot(g.ball.vx,g.ball.vy,g.ball.vz)>MAX_SPIKE_SPEED);
- const x=g.ball.x;
+ const x=g.ball.x,z=g.controlled.z;
+ g.keys={d:true};
  g.update(frame);
+ assert.equal(g.ball.x,x);
+ assert.notEqual(g.controlled.z,z);
+ for(let i=0;i<24;i++)g.update(frame);
  assert.notEqual(g.ball.x,x);
 });
