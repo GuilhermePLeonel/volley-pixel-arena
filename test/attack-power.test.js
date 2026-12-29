@@ -101,6 +101,8 @@ test('só corrida de aproximação real seguida de acerto no ápice ativa a cort
   const initial={x:ball.x,y:ball.y,z:ball.z};
   assert.equal(shot.specialCutIn.duration,.4);
   assert.equal(shot.specialCutIn.special,shot.flight.special);
+  assert.equal(ball.impact.ground,false);
+  assert.ok(ball.impact.strength>=.24&&ball.impact.time===clock);
   assert.equal(shot.userTouch(),false);
   for(let i=0;i<24;i++){
    assert.ok(shot.specialCutIn);

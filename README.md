@@ -24,7 +24,7 @@ O diretório `dist/` contém os arquivos estáticos. `npm run preview` serve ess
 
 Com o servidor de desenvolvimento aberto, acesse [`/studio.html`](http://127.0.0.1:5173/studio.html). A página permite inspecionar os atletas por posição, conferir uniformes, testar as animações quadro a quadro e isolar a bola para ver o giro e os tipos de voo.
 
-Na prévia de atletas, mova com WASD ou com as setas e clique com o botão direito no chão para testar o mergulho naquele ponto. Os controles de proporção afetam a prévia. Os modelos compartilhados ficam em `src/player-model.js` e `src/court-art.js`.
+Na prévia de atletas, mova com WASD ou com as setas e use o clique direito para testar o mergulho na direção do movimento. Use Shift + clique para posicionar a bola. Os controles de proporção afetam a prévia. Os modelos compartilhados ficam em `src/player-model.js` e `src/court-art.js`.
 
 ### Atualizar o código local
 

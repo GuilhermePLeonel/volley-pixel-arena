@@ -46,6 +46,42 @@ export function makeBall(){
   new THREE.MeshStandardMaterial({map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.19,roughness:.64}));
 }
 
+const up=new THREE.Vector3(0,1,0);
+
+export class BallModel {
+ constructor(){
+  this.root=new THREE.Group();
+  this.mesh=makeBall();
+  this.root.add(this.mesh);
+  this.axis=new THREE.Vector3();
+  this.spin=new THREE.Euler();
+  this.spinQuaternion=new THREE.Quaternion();
+ }
+ update(ball,time,inspect=false){
+  const {impact}=ball;
+  const age=impact?Math.max(0,time-impact.time):Infinity;
+  const fraction=Math.min(age/.20,1);
+  const squeeze=fraction<1?-impact.strength*Math.cos(fraction*Math.PI*1.8)*(1-fraction)**1.65:0;
+  const axial=1+squeeze,radial=1/Math.sqrt(axial);
+  this.root.position.copy(ball);
+  this.root.scale.set(radial,axial,radial);
+  this.root.quaternion.identity();
+  if(fraction<1){
+   this.axis.set(impact.x,impact.y,impact.z);
+   if(this.axis.lengthSq()>.000001)this.root.quaternion.setFromUnitVectors(up,this.axis.normalize());
+   if(impact.ground){
+    const radius=this.mesh.geometry.parameters.radius;
+    const nearFloor=Math.max(0,1-(ball.y-radius)/.25);
+    this.root.position.y+=radius*squeeze*nearFloor;
+   }
+  }
+  if(inspect)this.spin.set(.31,ball.angle,.45);
+  else this.spin.set(.31,ball.angle*.42-.40,ball.angle);
+  this.spinQuaternion.setFromEuler(this.spin);
+  this.mesh.quaternion.copy(this.root.quaternion).invert().multiply(this.spinQuaternion);
+ }
+}
+
 // Small pixel-art official, separate from the athletes and the coach.
 export function makeRefereeTexture(){
  const c=document.createElement('canvas');c.width=32;c.height=64;

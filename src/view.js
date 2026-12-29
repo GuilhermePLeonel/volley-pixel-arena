@@ -1,10 +1,11 @@
 import {PowerEffects} from './power-effects.js';
+import {PlayerAura} from './player-aura.js';
 import {PlayerModel} from './player-model.js';
 import xandaoSprite from './assets/xandao-quadra.png';
 import {TacticalOverlay} from './tactical-debug.js';
 import * as THREE from 'three';
 import {Stands} from './stands.js';
-import {makeBall,addRefereeStand} from './court-art.js';
+import {BallModel,addRefereeStand} from './court-art.js';
 import coachCelebration from './assets/jefferson-reaction.webp';
 import crowdAtlas from './assets/torcida-atletas.webp';
 import coachSprite from './assets/atletas/jefferson.webp';
@@ -94,8 +95,9 @@ export class View{
   this.coaches=[0,1].map(side=>this.makeCoach(side));
   addRefereeStand(this.scene,(...args)=>this.box(...args));
   this.playerMeshes=players.map(()=>this.makePlayer());
-  this.ball=makeBall();
-  this.scene.add(this.ball);
+  this.ballModel=new BallModel();
+  this.ball=this.ballModel.mesh;
+  this.scene.add(this.ballModel.root);
   this.powerEffects=new PowerEffects(this.scene,this.ball.geometry.parameters.radius);
   this.createWarmupArt();
   this.ballShadow=this.shadow(.3);
@@ -296,7 +298,7 @@ export class View{
    new THREE.MeshBasicMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:false}));
   marker.rotation.x=-Math.PI/2;
   this.scene.add(marker);
-  return {model,shadow,marker};
+  return {model,shadow,marker,aura:new PlayerAura(this.scene)};
  }
  pointer(clientX,clientY){let rect=this.renderer.domElement.getBoundingClientRect();this.ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-((clientY-rect.top)/rect.height)*2+1),this.camera);let v=new THREE.Vector3();return this.ray.ray.intersectPlane(this.plane,v)?{x:v.x,z:v.z}:null}
  resize(){let w=this.host.clientWidth,h=this.host.clientHeight;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.fov=w/h<.8?55:38;this.camera.updateProjectionMatrix();this.camera.projectionMatrix.elements[0]*=1.16;this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert()}
@@ -305,8 +307,7 @@ export class View{
   const visible=ball.live||Boolean(game.groundBounce);
   this.ball.visible=this.ballShadow.visible=visible;
   if(!visible)return;
-  this.ball.position.set(ball.x,ball.y,ball.z);
-  this.ball.rotation.set(.31,ball.angle*.42-.40,ball.angle);
+  this.ballModel.update(ball,game.clock);
   this.ballShadow.position.set(ball.x,.1,ball.z);
   this.ballShadow.scale.setScalar(Math.max(.35,1-ball.y*.08));
  }
@@ -328,15 +329,18 @@ export class View{
   game.cameraYaw=this.cameraYaw;
   const powered=canPlay&&game.inPowerWindow()&&(game.awaitUserServe||game.ball.live);
   for(const [i,p] of game.players.entries()){
-   const {model,shadow,marker}=this.playerMeshes[i];
+   const {model,shadow,marker,aura}=this.playerMeshes[i];
    model.root.visible=shadow.visible=marker.visible=!p.inactive;
-   if(p.inactive)continue;
+   if(p.inactive){aura.mesh.visible=false;continue;}
    model.root.position.set(p.x,.09+p.y,p.z);
    const controlled=p===game.controlled&&!game.liberoOff;
-   const power=p===attacker&&cutIn.special?'blue':p===attacker||controlled&&powered?'gold':null;
+   const flight=game.flight,age=flight?game.clock-flight.started:Infinity;
+   const charged=flight?.comet&&flight.playerId===p.id&&age<.26;
+   const palette=charged?(flight.special?'blue':'gold'):controlled&&powered?'gold':p.recoil?'violet':null;
    model.setUniform(game.teams[p.team],p.athleteId,p.role==='Líbero');
    model.update(p,{dt:p===attacker?dt:worldDt,time:game.clock,frozenHit:p===attacker,
-    flight:game.flight,clock:game.clock,power});
+    flight,clock:game.clock});
+   aura.update(model.root,this.camera,warmup===null?palette:null,now/1000,charged?Math.min(1,(.26-age)*8):.87);
    shadow.position.set(p.x,.1,p.z);
    shadow.scale.setScalar(model.root.scale.x*(1-p.y*.12));
    marker.position.set(p.x,.11,p.z);
@@ -353,7 +357,7 @@ export class View{
   this.tacticalOverlay.update(game);
   this.updateWarmupArt(game,warmup,dt);
   this.updateCoachSpeech(game,warmup!==null);
-  this.powerEffects.update(game,this.camera,dt);
+  this.powerEffects.update(game,dt);
   this.renderer.render(this.scene,this.camera);
  }
  updateShotPreview(game){

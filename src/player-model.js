@@ -4,7 +4,22 @@ import {athleteById} from './roster.js';
 
 const sphere=new THREE.SphereGeometry(1,20,13);
 const shoes=new RoundedBoxGeometry(1,1,1,1,.21);
-const modelScale=.85;
+const modelScale=.79;
+const trunkGeometry=new THREE.LatheGeometry([
+ [0,-1],[.68,-1],[.84,-.97],[.95,-.86],[1,-.68],[1,.63],[.97,.79],
+ [.87,.94],[.72,1],[0,1],
+].map(([radius,y])=>new THREE.Vector2(radius,y)),24);
+const headGeometry=new THREE.SphereGeometry(1,34,24);
+const headPositions=headGeometry.attributes.position;
+for(let i=0;i<headPositions.count;i++){
+ const x=headPositions.getX(i),y=headPositions.getY(i),z=headPositions.getZ(i);
+ const cheek=THREE.MathUtils.smoothstep(y,-.94,-.30);
+ const jawWidth=.67+.33*cheek;
+ const nose=z>0?.145*Math.exp(-x*x*52-(y+.08)**2*38)*z**2:0;
+ const chin=z>0?.13*Math.exp(-x*x*9-(y+.65)**2*25)*z:0;
+ headPositions.setXYZ(i,x*jawWidth,y,z*(z<0?1.04:1)+nose+chin);
+}
+headGeometry.computeVertexNormals();
 const tones=new THREE.DataTexture(new Uint8Array([54,144,250]),3,1,THREE.RedFormat);
 tones.minFilter=tones.magFilter=THREE.NearestFilter;
 tones.needsUpdate=true;
@@ -155,19 +170,24 @@ export class PlayerModel {
   const uniform=toonMaterial(1,this.kit);
   const shoe=toonMaterial(2,this.kit);
   this.skinMaterials=[skin,head];
-  this.materials=[skin,head,uniform,shoe];
   this.body=new THREE.Group();
   this.root.add(this.body);
-  this.trunk=shape(this.body,sphere,uniform,.255,.333,.205);
+  this.trunk=shape(this.body,trunkGeometry,uniform,.255,.333,.205);
   this.headPivot=new THREE.Group();
-  this.headPivot.position.y=.835;
+  this.headPivot.position.y=.795;
   this.body.add(this.headPivot);
-  this.head=shape(this.headPivot,sphere,head,.425,.405,.365);
+  this.head=shape(this.headPivot,headGeometry,head,.388,.382,.339);
+  this.ears=[-1,1].map(side=>{
+   const ear=shape(this.headPivot,sphere,skin,.057,.086,.063);
+   ear.position.set(side*.365,-.037,-.033);
+   return ear;
+  });
   this.hands=[-1,1].map(()=>shape(this.body,sphere,skin,.142,.142,.142));
   this.feet=[-1,1].map(()=>shape(this.root,shoes,shoe,.268,.187,.34));
   this.pose=new Float32Array(ready);
   this.target=new Float32Array(ready);
   this.impact=new THREE.Vector3();
+  this.reach=new THREE.Vector3();
   this.airborne=false;
   this.launchSpeed=8;
  }
@@ -182,7 +202,7 @@ export class PlayerModel {
   const tone=athleteById(athleteId)?.skin??'#c88c64';
   for(const material of this.skinMaterials)material.color.set(tone);
  }
- update(p,{dt,time,flight,clock,warmup=false,power=null,frozenHit=false}){
+ update(p,{dt,time,flight,clock,warmup=false,frozenHit=false}){
   const airborne=p.y>.025;
   if(airborne&&!this.airborne)this.launchSpeed=Math.max(1,p.vy);
   this.airborne=airborne;
@@ -192,7 +212,7 @@ export class PlayerModel {
   const serving=action==='serve';
   const blocking=action==='block'||airborne&&Math.abs(p.x)<1.58&&flight?.team!==p.team&&flight?.kind==='attack';
   const jump=p.jumpProgress??unit((this.launchSpeed-p.vy)/(2*this.launchSpeed));
-  let facing=warmup?p.facing:p.team?Math.PI:0;
+  let facing=warmup||p.dive?p.facing:p.team?Math.PI:0;
   if((attacking||serving)&&justHit)facing=Math.atan2(flight.target.z-p.z,flight.target.x-p.x);
   else if(p.action==='run'&&!action&&!airborne&&p.jumpProgress==null)facing=p.facing;
   const turn=Math.PI/2-facing-this.root.rotation.y;
@@ -231,7 +251,7 @@ export class PlayerModel {
   const compression=unit((.65-height)*3+Math.max(0,lean)*.32);
   const stretch=unit((height-.65)*5);
   this.trunk.scale.set(.255*(1+.17*compression-.07*stretch),.333*(1-.25*compression+.16*stretch),.205);
-  this.headPivot.position.y=.835-.11*compression+.09*stretch;
+  this.headPivot.position.y=.795-.11*compression+.09*stretch;
   this.headPivot.rotation.set(-lean*.36,-twist*.24,twist*.16);
   this.hands[0].position.fromArray(this.pose,3);
   this.hands[1].position.fromArray(this.pose,6);
@@ -246,15 +266,21 @@ export class PlayerModel {
    const reach=ball.clampLength(0,1.58/modelScale);
    this.hands[1].position.lerp(reach,(1-smooth(t/.24))*.97);
   }
+  if(p.dive){
+   const {dx,dz,contact,elapsed}=p.dive;
+   const weight=smooth(unit(elapsed/.12))*(1-smooth(unit((elapsed-.35)/.24)));
+   if(contact&&elapsed-contact.elapsed<.12)this.reach.set(contact.x,Math.max(.15,contact.y-.17),contact.z);
+   else this.reach.set(p.x+dx*.67,.25,p.z+dz*.67);
+   this.body.worldToLocal(this.reach);
+   this.hands.forEach((hand,index)=>{
+    this.impact.copy(this.reach).x+=index?.14:-.14;
+    hand.position.lerp(this.impact,weight);
+   });
+  }
   for(const hand of this.hands){
    const reach=unit((hand.position.length()-.55)*1.25);
    hand.rotation.x=hand.position.z*.42;
    hand.scale.set(.141*(1-.12*reach),.141*(1+.37*reach),.141);
-  }
-  const tint=power==='blue'?0x1389ff:power==='gold'?0xff9c19:p.recoil?0x9635ff:0;
-  for(const material of this.materials){
-   material.emissive.setHex(tint);
-   material.emissiveIntensity=tint?.24*(1+.14*Math.sin(time*22)):0;
   }
  }
 }

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {makeBall} from './court-art.js';
+import {BallModel} from './court-art.js';
 import {PlayerModel} from './player-model.js';
+import {PlayerAura} from './player-aura.js';
 import {athletesForRole} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
 import {ballClips,ballPreview,playerClips,playerPreview} from './studio-motion.js';
@@ -50,10 +51,9 @@ const grid=new THREE.GridHelper(14,28,0x79777a,0x535761);
 grid.position.y=.003;
 scene.add(grid);
 
-const model=new PlayerModel(),ball=makeBall();
-scene.add(model.root,ball);
+const model=new PlayerModel(),ball=new BallModel(),aura=new PlayerAura(scene);
+scene.add(model.root,ball.root);
 const modelScale=model.root.scale.x;
-const headScale=model.head.scale.clone();
 const playerShadow=groundDisc(new THREE.CircleGeometry(.40,32),0x13161b,.32);
 const ballShadow=groundDisc(new THREE.CircleGeometry(.23,24),0x13161b,.36);
 const targetRing=groundDisc(new THREE.RingGeometry(.20,.25,36),0xffad61,1);
@@ -68,6 +68,7 @@ function groundDisc(geometry,color,opacity){
 let mode='player',role='Ponteiro',clip='idle',playing=true;
 let origin={...center},preview=playerPreview(clip,origin),time=0,frameState=preview.sample(0);
 let snap=true,walking=null;
+let placedBall=null;
 const keys=new Set(),forward=new THREE.Vector3(),right=new THREE.Vector3(),direction=new THREE.Vector3();
 const reachTarget=new THREE.Vector3(),reachOffset=new THREE.Vector3();
 const aimRay=new THREE.Raycaster(),pointer=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
@@ -130,7 +131,7 @@ function setMotion(next,{from=null,point=null}={}){
  const previousFraming=framing();
  clip=next;
  if(from)origin={...from};
- preview=mode==='ball'?ballPreview(clip):playerPreview(clip,origin,point??undefined);
+ preview=mode==='ball'?ballPreview(clip):playerPreview(clip,origin,point??undefined,Boolean(point));
  time=0;
  snap=true;
  if(point)$('loop').checked=false;
@@ -144,12 +145,13 @@ function setMotion(next,{from=null,point=null}={}){
 function showMode(next){
  mode=next;
  origin={...center};
+ placedBall=null;
  keys.clear();
  const playerMode=mode==='player';
  $('player-settings').hidden=$('proportions').hidden=!playerMode;
  document.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===mode)));
  $('guide').textContent=playerMode?
-  'Arraste para girar · Roda do mouse para zoom · WASD ou setas para mover · Clique direito no chão para mergulhar até a bola.':
+  'Arraste para girar · WASD ou setas para mover · Clique direito para mergulhar na direção do movimento · Shift + clique para posicionar a bola.':
   'Arraste para girar · Roda do mouse para zoom · Use a linha do tempo para inspecionar a bola durante o voo.';
  clip=playerMode?'idle':'spin';
  choices(Object.entries(currentClips()).map(([id,motion])=>[id,motion.label]),$('motions'),clip,
@@ -159,17 +161,15 @@ function showMode(next){
  resetCamera();
 }
 
-function diveTo(event){
+function floorPoint(event){
  const bounds=renderer.domElement.getBoundingClientRect();
  pointer.set((event.clientX-bounds.left)/bounds.width*2-1,1-(event.clientY-bounds.top)/bounds.height*2);
  aimRay.setFromCamera(pointer,camera);
  const target=aimRay.ray.intersectPlane(plane,new THREE.Vector3());
- if(!target)return;
+ if(!target)return null;
  target.x=THREE.MathUtils.clamp(target.x,-5.5,5.5);
  target.z=THREE.MathUtils.clamp(target.z,-5.5,5.5);
- const p=frameState.player??center;
- keys.clear();
- setMotion('dive',{from:{x:p.x,z:p.z,facing:p.facing},point:target});
+ return target;
 }
 
 renderer.domElement.addEventListener('contextmenu',event=>event.preventDefault());
@@ -177,7 +177,14 @@ renderer.domElement.addEventListener('pointerdown',event=>{
  viewport.focus({preventScroll:true});
  if(event.button===2&&mode==='player'){
   event.preventDefault();
-  diveTo(event);
+  const p=frameState.player??center;
+  const heading=movementDirection();
+  const facing=heading?Math.atan2(heading.z,heading.x):p.facing;
+  const target=placedBall??{x:p.x+Math.cos(facing)*2.25,z:p.z+Math.sin(facing)*2.25};
+  keys.clear();
+  setMotion('dive',{from:{x:p.x,z:p.z,facing},point:target});
+ }else if(event.button===0&&event.shiftKey&&mode==='player'){
+  placedBall=floorPoint(event);
  }
 });
 viewport.addEventListener('keydown',event=>{
@@ -191,24 +198,26 @@ window.addEventListener('keyup',event=>keys.delete(event.key.toLowerCase()));
 viewport.addEventListener('blur',()=>keys.clear());
 window.addEventListener('blur',()=>keys.clear());
 
-function walk(dt){
+function movementDirection(){
  const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
  const z=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
- if(x===0&&z===0){
-  if(walking){
-   setMotion('idle',{from:walking});
-  }
+ if(x===0&&z===0)return null;
+ camera.getWorldDirection(forward);
+ forward.y=0;
+ forward.normalize();
+ right.crossVectors(forward,camera.up);
+ return direction.copy(forward).multiplyScalar(z).addScaledVector(right,x).normalize();
+}
+function walk(dt){
+ const direction=movementDirection();
+ if(!direction){
+  if(walking)setMotion('idle',{from:walking});
   return null;
  }
  if(!walking){
   const p=frameState.player??center;
   walking={x:p.x,z:p.z,facing:p.facing,anim:0};
  }
- camera.getWorldDirection(forward);
- forward.y=0;
- forward.normalize();
- right.crossVectors(forward,camera.up);
- direction.copy(forward).multiplyScalar(z).addScaledVector(right,x).normalize();
  const distance=4.2*dt;
  walking.x=THREE.MathUtils.clamp(walking.x+direction.x*distance,-5,5);
  walking.z=THREE.MathUtils.clamp(walking.z+direction.z*distance,-5,5);
@@ -266,7 +275,7 @@ renderer.setAnimationLoop(now=>{
   $('scale-value').textContent=scale+'%';
   $('head-value').textContent=head+'%';
   model.root.scale.setScalar(modelScale*scale/100);
-  model.head.scale.copy(headScale).multiplyScalar(head/100);
+  model.headPivot.scale.setScalar(head/100);
   model.root.position.set(player.x,player.y+.045,player.z);
   model.update(player,{dt:dt*pace,time,clock:time,flight,warmup:true,frozenHit:snap});
   if(reach?.strength){
@@ -282,16 +291,16 @@ renderer.setAnimationLoop(now=>{
   playerShadow.position.set(player.x,.012,player.z);
   playerShadow.material.opacity=.32/(1+player.y*.56);
  }
- ball.visible=ballShadow.visible=Boolean(ballState);
+ aura.update(model.root,camera,player&&clip==='attack'&&time>.63&&time<1.02?'gold':null,now/1000);
+ ball.root.visible=ballShadow.visible=Boolean(ballState);
  if(ballState){
-  ball.position.copy(ballState);
-  if(mode==='ball'&&clip==='spin')ball.rotation.set(.31,ballState.angle,.45);
-  else ball.rotation.set(.31,ballState.angle*.42-.40,ballState.angle);
+  ball.update(ballState,time,mode==='ball'&&clip==='spin');
   ballShadow.position.set(ballState.x,.014,ballState.z);
   ballShadow.material.opacity=.37/(1+ballState.y*.67);
  }
- targetRing.visible=Boolean(marker);
- if(marker)targetRing.position.set(marker.x,.019,marker.z);
+ const location=marker??placedBall;
+ targetRing.visible=Boolean(location);
+ if(location)targetRing.position.set(location.x,.019,location.z);
  if($('status').textContent!==status)$('status').textContent=status;
  $('status').hidden=!status;
  $('seconds').value=seconds.format(time)+' s';

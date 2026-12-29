@@ -43,19 +43,27 @@ function sampleBall(segments,time){
  }
  const {ball,at,duration}=selected;
  const t=clamp(time-at,0,duration);
+ const y=Math.max(floor,ball.y+ball.vy*t-.5*ball.gravity*t*t);
+ const ground=t>=duration&&y<=floor+.00001;
+ const impact=ground?{x:0,y:1,z:0,ground:true,strength:.24,time:at+duration}:
+  {x:ball.vx,y:ball.vy,z:ball.vz,ground:false,strength:ball.gravity===0?.24:.13,time:at};
  return {
-  x:ball.x+ball.vx*t,y:Math.max(floor,ball.y+ball.vy*t-.5*ball.gravity*t*t),z:ball.z+ball.vz*t,
-  angle:Math.min(time,at+duration)*5,
+  x:ball.x+ball.vx*t,y,z:ball.z+ball.vz*t,
+  angle:Math.min(time,at+duration)*5,impact,
  };
 }
 
-function divePreview(origin,target){
+function divePreview(origin,target,useFacing){
  const dx=target.x-origin.x,dz=target.z-origin.z;
  const distance=Math.hypot(dx,dz);
- const direction=distance>.05?{x:dx/distance,z:dz/distance}:{x:1,z:0};
- const extent=clamp(distance-.60,0,diveReach-.60);
+ const facing=origin.facing??0;
+ const direction=useFacing?{x:Math.cos(facing),z:Math.sin(facing)}:
+  distance>.05?{x:dx/distance,z:dz/distance}:{x:1,z:0};
+ const along=dx*direction.x+dz*direction.z;
+ const side=dx*direction.z-dz*direction.x;
+ const saved=along>=-.20&&Math.hypot(Math.max(0,along-diveReach),side)<=.59;
+ const extent=useFacing&&!saved?2.35:clamp(along-.60,0,diveReach-.60);
  const landing=offset(origin,direction.x*extent,0,direction.z*extent);
- const saved=distance<=diveReach;
  const source=offset(target,direction.x*.80,1.28,direction.z*.80);
  const contact=point(target.x,saved?.48:floor,target.z);
  const destination=saved?offset(target,-direction.x*1.90,1.24,-direction.z*1.90):
@@ -91,9 +99,9 @@ function actionPaths(clip,origin,contact,at){
  }
 }
 
-export function playerPreview(clip,origin,diveTarget=offset(origin,2.25,0,.85)){
+export function playerPreview(clip,origin,diveTarget=offset(origin,2.25,0,.85),useFacing=false){
  const {duration,contact:at,approach=0}=playerClips[clip];
- const dive=clip==='dive'?divePreview(origin,diveTarget):null;
+ const dive=clip==='dive'?divePreview(origin,diveTarget,useFacing):null;
  const contact=offset(origin,approach+(clip==='block'?.64:.49),
   clip==='pass'?.81:clip==='set'?1.47:clip==='block'?4.18:4.40,.18);
  const paths=dive?.paths??actionPaths(clip,origin,contact,at);

@@ -43,6 +43,9 @@ test('o ponto final é marcado uma vez e a bola termina três quiques decrescent
  assert.deepEqual(g.rules.sets,[0,1]);
  assert.equal(g.ball.live,false);
  assert.equal(g.ball.y,.24);
+ assert.equal(g.ball.impact.ground,true);
+ assert.equal(g.ball.impact.y,1);
+ const firstImpact=g.ball.impact.time;
 
  const peaks=[];
  let peak=.24;
@@ -52,6 +55,7 @@ test('o ponto final é marcado uma vez e a bola termina três quiques decrescent
   else if(peak>.24){peaks.push(peak);peak=.24;}
  }
  assert.equal(peaks.length,3);
+ assert.ok(g.ball.impact.time>firstImpact);
  assert.ok(peaks[0]>peaks[1]&&peaks[1]>peaks[2]);
  assert.equal(g.ball.y,.24);
  assert.equal(g.ball.spin,0);

@@ -22,6 +22,9 @@ const serviceLine=9;
 const recoilDistance=2.6;
 const recoilSlide=.5;
 const recoilDuration=recoilSlide+.3;
+const diveDistance=2.35;
+const diveSlide=.34;
+const diveDuration=.59;
 const spinByTouch={serve:2.5,attack:3.8,block:2.8,set:1.6,pass:1.7};
 
 function opponentAim(target,direction,{distance,height,netHeight,arc}){
@@ -74,7 +77,7 @@ export class Game{
    const position=serving?servingFormation(player,rotation):receptionFormation(player,rotation);
    const server=serving&&player.index===serverIndex(rotation);
    Object.assign(player,position,{y:0,vy:0,navX:undefined,navZ:undefined,moveVX:0,moveVZ:0,
-    moving:false,attackJump:false,jumpProgress:null,runUp:0,runningTakeoff:false,action:'idle',actionTime:0,cool:0,jumpRecovery:0,recoil:null,
+    moving:false,attackJump:false,jumpProgress:null,runUp:0,runningTakeoff:false,action:'idle',actionTime:0,cool:0,jumpRecovery:0,recoil:null,dive:null,
     facing:player.team?Math.PI:0,spriteBack:player.team===0,spriteMirror:false,officialZone:officialZone(player,rotation),
     frontRow:isFront(player,rotation),phase:'Pré-saque',tacticalTarget:{...position},moveTarget:{...position},
     contactPriority:server?1:0,responsibility:server?'Sacar':serving?'Formação de saque':'Formação de recepção'});
@@ -82,7 +85,7 @@ export class Game{
   const server=this.players[team*6+serverIndex(this.rules.rotation[team])];
   server.action='serve-ready';
   Object.assign(this.ball,{x:server.x,z:server.z,y:1.8,vx:0,vy:0,vz:0,live:false,comet:false,pendingFault:null,
-   targetTeam:1-team,angle:0,spin:0,spinDirection:1});
+   targetTeam:1-team,angle:0,spin:0,spinDirection:1,impact:null});
   this.awaitUserServe=server===this.controlled&&!this.liberoOff;
   this.timer=1.5;
   this.message=this.awaitUserServe?'Seu saque · bata parado ou lance a bola':team===0?'Seu time vai sacar':'Saque adversário';
@@ -96,6 +99,9 @@ export class Game{
  }
  finishComet(x,y,z,time=this.clock){
   if(this.flight?.comet&&!this.flight.end)this.flight.end={x,y,z,time};
+ }
+ markBallImpact(x,y,z,strength,ground=false,time=this.clock){
+  this.ball.impact={x,y,z,strength,ground,time};
  }
  debugSetup(rotation,server){
   this.rules.rotation=[rotation,rotation];this.rules.server=server;
@@ -146,11 +152,11 @@ export class Game{
  }
  touchStyle(){
   const p=this.controlled;
-  if(p.role==='Líbero'||p.y<=.2)return {power:.25,button:2};
+  if(p.dive||p.role==='Líbero'||p.y<=.2)return {power:.25,button:2};
   return {power:this.inPowerWindow(p)?1:.65,button:0};
  }
  userTouch(){
-  if(this.paused||this.rules.over||this.liberoOff||this.specialCutIn)return false;
+  if(this.paused||this.rules.over||this.liberoOff||this.specialCutIn||this.controlled.dive)return false;
   const {power,button}=this.touchStyle();
   if(this.awaitUserServe)return this.userServe(this.aim,power);
   if(!this.ball.live)return false;
@@ -203,6 +209,7 @@ export class Game{
   this.flight.comet=b.comet;
   this.flight.gravity=shot.gravity;
   launch(b,shot.destination,shot.duration,shot.gravity);
+  this.markBallImpact(b.vx,b.vy,b.vz,manual?.special ? .27 : manual?.strong ? .22 : .13);
   this.message=manual?(manual.special?'Saque especial azul':manual.strong?'Saque viagem potente':manual.jumping?'Saque viagem':'Saque parado'):'Rally em andamento';
   const impact={x:b.x,y:b.y,z:b.z};
   if(manual?.special)this.specialCutIn={kind:'serve',playerId:server.id,remaining:serveHitStopDuration,duration:serveHitStopDuration,special:true};
@@ -212,7 +219,7 @@ export class Game{
  tossServe(){
   const p=this.controlled,b=this.ball;
   this.serveToss=true;
-  Object.assign(b,{x:p.x,y:1.8,z:p.z,vx:p.team?-1.8:1.8,vy:8.9,vz:0,gravity:9.8,live:true});
+  Object.assign(b,{x:p.x,y:1.8,z:p.z,vx:p.team?-1.8:1.8,vy:8.9,vz:0,gravity:9.8,live:true,impact:null});
   Object.assign(p,{action:'Lançamento',actionPose:'set',actionTime:.35});
   this.message='Bola lançada · corra, salte e bata';
   this.notify('pass');
@@ -227,7 +234,13 @@ export class Game{
  }
  canReachBall(p){
   const b=this.ball;
-  return b.live&&(p.team?b.x>=-.05:b.x<=.05)&&dist(p,b)<=1.15&&b.y>=.25&&b.y<=3.35+p.y;
+  if(!b.live||(p.team?b.x<-.05:b.x>.05))return false;
+  if(p.dive){
+   const {elapsed,saved,dx,dz}=p.dive;
+   return !saved&&elapsed>=.065&&elapsed<=.43&&b.y>=groundHeight&&b.y<=1.12&&
+    Math.hypot(b.x-p.x-dx*.52,b.z-p.z-dz*.52)<=.74;
+  }
+  return dist(p,b)<=1.15&&b.y>=.25&&b.y<=3.35+p.y;
  }
  aimedShot(includeOtherTouches=false){
   const p=this.controlled,{power,button}=this.touchStyle();
@@ -288,6 +301,7 @@ export class Game{
   this.flight.comet=b.comet;
   this.flight.gravity=shot.gravity;
   launch(b,destination,shot.duration,shot.gravity);
+  this.markBallImpact(b.vx,b.vy,b.vz,special ? .28 : b.comet ? .24 : attack ? .18 : .11);
   this.serveFlight=false;
   if(other){
    this.teamTactics[p.team].entryIndex=0;
@@ -426,6 +440,7 @@ export class Game{
   this.trackFlight('block',defender,destination);
   this.flight.cover=attack;
   launch(b,destination,.76);
+  this.markBallImpact(b.vx,b.vy,b.vz,.19);
   this.rules.block(team);this.liberoOverhand=false;this.setTarget=null;
   this.hitLock=.12;defender.actionPose='block';defender.actionTime=.5;
   this.message='Bloqueio · bola em jogo';this.notify('block');
@@ -442,7 +457,7 @@ export class Game{
   const edgeZ=dz>0?5.6:-5.6;
   const distance=Math.max(0,Math.min(recoilDistance,dx?(edgeX-player.x)/dx:Infinity,dz?(edgeZ-player.z)/dz:Infinity));
   player.recoil={x:player.x,y:player.y,z:player.z,dx:dx*distance,dz:dz*distance,elapsed:0,slideProgress:0};
-  Object.assign(player,{vy:0,attackJump:false,jumpProgress:null,runUp:0,runningTakeoff:false,
+  Object.assign(player,{vy:0,attackJump:false,jumpProgress:null,runUp:0,runningTakeoff:false,dive:null,
    moving:false,navX:undefined,navZ:undefined,moveVX:0,moveVZ:0});
   if(player===this.controlled)this.touchAiming=false;
  }
@@ -481,14 +496,58 @@ export class Game{
   this.notify('point',{team});this.timer=2.3;
  }
  autoContact(){let p=this.controlled,b=this.ball;if(!p||p.recoil||this.liberoOff||this.touchAiming||!b.live||b.targetTeam!==p.team||b.vy>=0||b.y<.45||b.y>2.65+p.y||dist(p,b)>.78||this.hitLock>0||this.rules.last===p.id)return false;let touches=this.rules.side===p.team?this.rules.touches:0;if(touches>=2)return false;let target={...this.aim},other=p.team===0?target.x>0:target.x<0;if(this.contact(p,target,.45,false,null,other?2:0)){this.message=(other?'Devolução automática':touches===0?'Recepção automática':'Levantamento automático');return true}return false}
+ diveForward(){
+  const p=this.controlled;
+  if(!p||this.paused||this.rules.over||this.specialCutIn||this.liberoOff||
+     !this.ball.live||this.serveToss||p.inactive||p.recoil||p.dive||p.y>.03||p.vy!==0)return false;
+  const movement=this.movementIntent();
+  const dx=movement?.x??Math.cos(p.facing),dz=movement?.z??Math.sin(p.facing);
+  p.dive={x:p.x,z:p.z,dx,dz,elapsed:0,saved:false,
+   targetX:clampPlayerX(p.x+dx*diveDistance,p.team),targetZ:clamp(p.z+dz*diveDistance,-5.6,5.6)};
+  Object.assign(p,{attackJump:false,jumpProgress:null,runUp:0,runningTakeoff:false,
+   facing:Math.atan2(dz,dx),action:'Mergulho',actionPose:'dive',actionTime:.55});
+  this.touchAiming=false;
+  return true;
+ }
+ updateDive(player,dt){
+  const dive=player.dive;
+  dive.elapsed=Math.min(diveDuration,dive.elapsed+dt);
+  const travel=1-(1-clamp(dive.elapsed/diveSlide,0,1))**2;
+  player.x=dive.x+(dive.targetX-dive.x)*travel;
+  player.z=dive.z+(dive.targetZ-dive.z)*travel;
+  player.y=.21*Math.sin(Math.PI*dive.elapsed/diveDuration);
+  player.actionPose='dive';
+  player.actionTime=.55*(1-dive.elapsed/diveDuration);
+  if(dive.elapsed>=diveDuration){
+   Object.assign(player,{dive:null,y:0,action:'idle',actionPose:null,actionTime:0});
+  }
+ }
+ diveContact(p){
+  const b=this.ball,dive=p.dive;
+  if(this.hitLock>0||b.targetTeam!==p.team||b.vy>0||!this.canReachBall(p))return;
+  const touches=this.rules.side===p.team?this.rules.touches:0;
+  if(touches>=3||this.rules.side===p.team&&this.rules.last===p.id)return;
+  const target=touches===0?settingZone(p.team):touches===2?orient(p.team,5.9,0):orient(p.team,-2.6,-2.4);
+  const setPlan=touches===1?{height:2.25,time:1.26,forearm:true}:null;
+  if(this.contact(p,target,.38,false,null,touches===2?2:0,setPlan)){
+   dive.saved=true;
+   dive.contact={x:b.x,y:b.y,z:b.z,elapsed:dive.elapsed};
+   if(p.dive){
+    p.action='Mergulho';
+    p.actionPose='dive';
+    p.actionTime=.55*(1-dive.elapsed/diveDuration);
+   }
+   this.message='Defesa de mergulho · '+this.rules.touches+'º toque';
+  }
+ }
  special(){
-  if(this.liberoOff||this.specialCutIn||this.controlled.recoil)return;
+  if(this.liberoOff||this.specialCutIn||this.controlled.recoil||this.controlled.dive)return;
   if(this.awaitUserServe&&!this.ball.live&&this.controlled.y===0){this.tossServe();return;}
   this.jump(this.controlled);
  }
  canDive(p){return p.role==='Líbero'}
  jump(p){
-  if(p.recoil)return;
+  if(p.recoil||p.dive)return;
   const libero=this.canDive(p);
   if(!libero&&!isFront(p,this.rules.rotation[p.team])&&Math.abs(p.x)<3){
    this.message='Jogador de fundo: salte atrás da linha de ataque';
@@ -527,6 +586,7 @@ export class Game{
    q.jumpRecovery=Math.max(0,q.jumpRecovery-dt);
    q.actionTime=Math.max(0,(q.actionTime||0)-dt);
    if(q.recoil)this.updateRecoil(q,dt);
+   else if(q.dive)this.updateDive(q,dt);
    else this.updateJump(q,dt);
   }
   const player=this.controlled;
@@ -553,7 +613,8 @@ export class Game{
    return;
   }
   this.moveControlled(dt);
-  this.autoContact();
+  if(player?.dive)this.diveContact(player);
+  else this.autoContact();
   this.updateBots(dt);
   if(ball.live)this.updateBall(dt);
  }
@@ -562,19 +623,25 @@ export class Game{
   else this.doServe();
  }
  updateBots(dt){updateAI(this,dt)}
+ movementIntent(){
+  let dx=(this.keys.d?1:0)-(this.keys.a?1:0),dz=(this.keys.s?1:0)-(this.keys.w?1:0);
+  const keyboard=Boolean(dx||dz);
+  if(!keyboard){dx=this.touchMove.x;dz=this.touchMove.y;}
+  const length=Math.hypot(dx,dz);
+  if(!length)return null;
+  const strength=Math.min(1,length),angle=this.cameraYaw||0;
+  return {
+   x:(-dz*Math.cos(angle)+dx*Math.sin(angle))/length,
+   z:(dz*Math.sin(angle)+dx*Math.cos(angle))/length,
+   speed:keyboard?desktopSpeed:(3.4+1.8*strength)*strength*1.1,
+  };
+ }
  moveControlled(dt){
   const player=this.controlled;
-  if(player&&!player.recoil&&!this.liberoOff){
-   let dx=(this.keys.d?1:0)-(this.keys.a?1:0), dz=(this.keys.s?1:0)-(this.keys.w?1:0);
-   const keyboard=!!(dx||dz);
-   if(!keyboard){dx=this.touchMove.x;dz=this.touchMove.y;}
-   const length=Math.hypot(dx,dz);
-   if(length){
-    const strength=Math.min(1,length);
-    const speed=keyboard?desktopSpeed:(3.4+1.8*strength)*strength*1.1;
-    const angle=this.cameraYaw||0;
-    const mx=(-dz*Math.cos(angle)+dx*Math.sin(angle))/length;
-    const mz=(dz*Math.sin(angle)+dx*Math.cos(angle))/length;
+  if(player&&!player.recoil&&!player.dive&&!this.liberoOff){
+   const movement=this.movementIntent();
+   if(movement){
+    const {x:mx,z:mz,speed}=movement;
     const x=clampPlayerX(player.x+mx*speed*dt,player.team);
     const z=clamp(player.z+mz*speed*dt,-5.6,5.6);
     const moved=Math.hypot(x-player.x,z-player.z);
@@ -614,6 +681,7 @@ export class Game{
   const contact=clamp(floorContactTime(y-groundHeight,vy,gravity),0,dt);
   Object.assign(bounce,{x:x+vx*contact,y:groundHeight,z:z+vz*contact});
   Object.assign(ball,{x:bounce.x,y:bounce.y,z:bounce.z});
+  this.markBallImpact(0,1,0,clamp(Math.abs(vy-gravity*contact)*.035,.06,.18),true,this.clock-dt+contact);
   bounce.remaining--;
   if(!bounce.remaining){
    this.groundBounce=null;
@@ -645,6 +713,7 @@ export class Game{
     Object.assign(b,{x:side===0?-.001:.001,y:crossY,z:crossZ,vx:vx*-.35,
      vy:Math.max(2.6,Math.abs(vy-gravity*cross)*.4),gravity:BALL_GRAVITY,
      comet:false,pendingFault:null,targetTeam:side});
+    this.markBallImpact(1,0,0,.15,false,this.clock-dt+cross);
     this.setTarget=null;
     if(this.flight)this.flight.kind='net';
     this.message='Bola na rede · ainda pode recuperar';
@@ -662,6 +731,7 @@ export class Game{
   if(floor<=dt){
    Object.assign(b,{x:oldX+vx*floor,y:groundHeight,z:oldZ+vz*floor});
    this.finishComet(b.x,b.y,b.z,this.clock-dt+floor);
+   this.markBallImpact(0,1,0,clamp(Math.abs(vy-gravity*floor)*.027,.09,.27),true,this.clock-dt+floor);
    const drift=Math.min(.28,3.4/(Math.hypot(b.vx,b.vz)||1));
    this.groundBounce={x:b.x,y:b.y,z:b.z,vx:b.vx*drift,vz:b.vz*drift,
     vy:clamp(-(vy-gravity*floor)*.40,1.25,3.35),gravity:BALL_GRAVITY,remaining:3};
