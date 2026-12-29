@@ -1,0 +1,64 @@
+#athlete[hidden]{display:none}
+#choosePlayer{display:block;width:100%;margin-top:6px;background:#242424;color:white;border:1px solid #444;padding:0 9px;text-align:left;height:48px;font:700 13px 'DM Sans',sans-serif;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#choosePlayer:after{content:'▾';float:right;color:var(--accent)}
+.athlete-card{cursor:pointer}
+.swap-player{margin-left:auto;font-size:10px;letter-spacing:.08em;color:var(--accent);padding-right:7px}
+#picker{margin:auto;padding:0;width:min(890px,96vw);max-width:none;max-height:96dvh;background:#151515;color:white;border:1px solid #454545;box-shadow:0 30px 80px #0009}
+#picker::backdrop{background:#050505da;backdrop-filter:blur(5px)}
+.draft{display:grid;grid-template-columns:58% 42%;grid-template-rows:auto 1fr;min-height:min(510px,92dvh)}
+.draft header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid #ffffff25}
+.draft h2,.playerStage strong{font:800 clamp(26px,4vw,42px)/1 'Barlow Condensed',sans-serif;margin:0;text-transform:uppercase}
+.draft em{font-style:normal;color:var(--accent)}
+.draft button{background:none;color:#ddd;border:0;font:700 13px 'DM Sans',sans-serif;margin:0;padding:0;min-height:0}
+.draft button:hover{color:var(--accent)}
+#closePicker,.deck>button{font:400 32px/1 sans-serif;width:32px;min-height:36px}
+.lineup{display:flex;flex-direction:column;justify-content:center;gap:30px;padding:24px 15px}
+#positions,.deck,#cards{display:flex;align-items:center;justify-content:center}
+#positions{gap:4px}
+#positions button{padding:10px 7px;border-bottom:2px solid #444}
+#positions [aria-pressed=true]{color:var(--accent);border-color:currentColor}
+#cards{flex:1;gap:9px}
+#cards button{position:relative;flex:1;min-width:0;display:grid;justify-items:center;align-items:center;grid-template-rows:1fr auto;background:#080808;border:2px solid #373737;transition:transform .16s}
+#cards button>div{width:100%;aspect-ratio:1/1.2;display:flex;align-items:center;justify-content:center}
+#cards i{display:block;background:no-repeat;image-rendering:pixelated}
+#cards span{width:100%;background:#292929;padding:9px 0;font:700 clamp(14px,2vw,18px)/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
+#cards [aria-pressed=true]{border-color:var(--accent);transform:translateY(-6px);box-shadow:0 6px 22px #fa67002b}
+#cards [aria-pressed=true] span,#confirmPlayer{background:var(--accent);color:#141414}
+#confirmPlayer{padding:15px;letter-spacing:.09em;margin:0 32px}
+#confirmPlayer span{float:right}
+#confirmPlayer:hover{background:#ffad66;color:black}
+.playerStage{display:flex;align-items:center;flex-direction:column;justify-content:center;isolation:isolate;background:repeating-linear-gradient(125deg,transparent 0 8px,#ff8a1809 8px 10px),radial-gradient(ellipse at 50% 47%,#a34a1c,#381d12 58%,#201917);padding:8px 0 23px}
+#figure{position:relative;flex:1;width:100%;display:grid;place-items:center;min-height:185px;font-size:12px}
+#figure:before{content:'';position:absolute;bottom:5%;width:44%;height:6%;border-radius:50%;box-shadow:0 0 20px #ff89354a;border:1px solid #ffa45e8c;background:#190f0c99;z-index:-1}
+#figure canvas{position:absolute;inset:0;width:100%;height:100%}
+.playerStage small{margin-top:8px;color:#ffb471;letter-spacing:.14em;font-weight:bold;font-size:10px}
+@media(max-width:800px){
+ .lineup{gap:16px;padding:14px 3px}
+ #positions button{font-size:11px;padding:8px 4px}
+ #cards{gap:5px}
+ #confirmPlayer{padding:12px}
+ #choosePlayer{height:48px;font-size:12px}
+ .menu .menu-grid select{font-size:12px;padding:0 17px 0 5px;background-position:right 9px center,right 5px center}
+ .menu .menu-grid{grid-template-columns:1fr 1.12fr 1fr}
+}
+@media(max-width:660px) and (orientation:portrait){
+ .draft{grid-template-columns:100%;grid-template-rows:auto minmax(205px,40dvh) auto}
+ .draft header{padding:6px 14px}
+ .playerStage{grid-row:2;padding:0 0 9px}
+ #figure{min-height:0}
+ .playerStage small{margin-top:4px}
+ .lineup{padding-top:4px;gap:14px}
+ #cards{max-width:360px}
+ #positions{gap:1px}
+ .swap-player{font-size:9px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .draft{min-height:0;grid-template-columns:62% 38%}
+ .draft header{padding:2px 12px}
+ .draft h2,.playerStage strong{font-size:24px}
+ .lineup{gap:12px;padding:4px}
+ #cards{max-width: min(360px,95dvh)}
+ #figure{min-height:130px}
+ .playerStage{padding:0 0 8px}
+ #confirmPlayer{padding:9px}
+}

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {athleteById} from './roster.js';
 
+import {faceFor} from './faces.js';
+
 const sphere=new THREE.SphereGeometry(1,20,13);
 const shoes=new RoundedBoxGeometry(1,1,1,1,.21);
 const modelScale=.79;
@@ -19,48 +21,6 @@ const tones=new THREE.DataTexture(new Uint8Array([54,144,250]),3,1,THREE.RedForm
 tones.minFilter=tones.magFilter=THREE.NearestFilter;
 tones.needsUpdate=true;
 const ink=new THREE.Color(0x222437);
-
-let face;
-function faceTexture(){
- if(face)return face;
- const canvas=document.createElement('canvas');
- canvas.width=256;
- canvas.height=128;
- const ctx=canvas.getContext('2d');
- ctx.fillStyle='#fff';
- ctx.fillRect(0,0,256,128);
- ctx.fillStyle='#645457';
- ctx.beginPath();
- ctx.moveTo(0,0);
- ctx.lineTo(256,0);
- for(let x=256;x>=0;x-=4){
-  const front=Math.cos((x-64)*Math.PI/128);
-  ctx.lineTo(x,45-10*front);
- }
- ctx.closePath();
- ctx.fill();
- ctx.fillStyle=ctx.strokeStyle='#201724';
- for(const [i,x] of [54,74].entries()){
-  ctx.beginPath();
-  ctx.ellipse(x,57,2.6,5.5,0,0,Math.PI*2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(x+(i?4:-4),48);
-  ctx.lineTo(x+(i?-2:2),50);
-  ctx.lineCap='round';
-  ctx.lineWidth=2;
-  ctx.stroke();
- }
- ctx.beginPath();
- ctx.moveTo(59,68);
- ctx.quadraticCurveTo(64,72,69,68);
- ctx.lineCap='round';
- ctx.lineWidth=1.8;
- ctx.stroke();
- face=new THREE.CanvasTexture(canvas);
- face.colorSpace=THREE.SRGBColorSpace;
- return face;
-}
 
 function toonMaterial(part,kit,map=null){
  const material=new THREE.MeshToonMaterial({gradientMap:tones,map,toneMapped:false});
@@ -167,10 +127,10 @@ export class PlayerModel {
    kitShorts:{value:new THREE.Color()},
   };
   const skin=toonMaterial(0,this.kit);
-  const head=toonMaterial(0,this.kit,faceTexture());
+  const head=toonMaterial(0,this.kit,faceFor('joao').texture);
   const uniform=toonMaterial(1,this.kit);
   const shoe=toonMaterial(2,this.kit);
-  this.skinMaterials=[skin,head];
+  this.skin=skin;
   this.body=new THREE.Group();
   this.root.add(this.body);
   this.trunk=shape(this.body,trunkGeometry,uniform,.255,.333,.205);
@@ -178,6 +138,8 @@ export class PlayerModel {
   this.headPivot.position.y=.86;
   this.body.add(this.headPivot);
   this.head=shape(this.headPivot,headGeometry,head,.31,.324,.277);
+  this.hair=shape(this.head,sphere,toonMaterial(0,this.kit),1,1,1);
+  this.hair.visible=false;
   this.ears=[-1,1].map(side=>{
    const ear=shape(this.headPivot,sphere,skin,.044,.066,.050);
    ear.position.set(side*.30,-.035,-.038);
@@ -201,7 +163,12 @@ export class PlayerModel {
   this.kit.kitTrim.value.set(libero?team.primary:team.secondary);
   this.kit.kitShorts.value.set(team.secondary).lerp(ink,.64);
   const tone=athleteById(athleteId)?.skin??'#c88c64';
-  for(const material of this.skinMaterials)material.color.set(tone);
+  this.skin.color.set(tone);
+  const face=faceFor(athleteId);
+  this.head.material.map=face.texture;
+  this.hair.visible=!!face.geometry;
+  if(face.geometry)this.hair.geometry=face.geometry;
+  this.hair.material.color.set(face.hair);
  }
  update(p,{dt,time,flight,clock,warmup=false,frozenHit=false}){
   const airborne=p.y>.025;
