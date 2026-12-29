@@ -99,10 +99,10 @@ test('só corrida de aproximação real seguida de acerto no ápice ativa a cort
  for(const shot of [strong,special]){
   const {ball,clock}=shot;
   const initial={x:ball.x,y:ball.y,z:ball.z};
-  assert.equal(shot.specialCutIn.duration,.5);
+  assert.equal(shot.specialCutIn.duration,.4);
   assert.equal(shot.specialCutIn.special,shot.flight.special);
   assert.equal(shot.userTouch(),false);
-  for(let i=0;i<30;i++){
+  for(let i=0;i<24;i++){
    assert.ok(shot.specialCutIn);
    shot.update(frame);
    assert.deepEqual({x:ball.x,y:ball.y,z:ball.z},initial);

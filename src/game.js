@@ -14,7 +14,8 @@ const jumpGravity=16*JUMP_HEIGHT_SCALE;
 const powerWindowHalf=.23;
 const desktopSpeed=5.2;
 const runUpDuration=.15;
-const hitStopDuration=.5;
+const attackHitStopDuration=.4;
+const serveHitStopDuration=.5;
 const specialSpikeSpeed=MAX_SPIKE_SPEED*1.45;
 const netHeight=2.55;
 const spikeNetClearance=netHeight+.02;
@@ -207,7 +208,7 @@ export class Game{
   launch(b,shot.destination,shot.duration,shot.gravity);
   this.message=manual?(manual.special?'Saque especial azul':manual.strong?'Saque viagem potente':manual.jumping?'Saque viagem':'Saque parado'):'Rally em andamento';
   const impact={x:b.x,y:b.y,z:b.z};
-  if(manual?.special)this.specialCutIn={kind:'serve',playerId:server.id,remaining:hitStopDuration,duration:hitStopDuration,special:true};
+  if(manual?.special)this.specialCutIn={kind:'serve',playerId:server.id,remaining:serveHitStopDuration,duration:serveHitStopDuration,special:true};
   if(b.comet)this.notify('impact',this.flight.special?{...impact,special:true}:impact);
   this.notify('serve');
  }
@@ -295,7 +296,7 @@ export class Game{
    this.teamTactics[p.team].entryIndex=0;
    if(!blockedAngle&&this.firstAttackTeam===p.team)this.firstAttackTeam=null;
   }
-  if(b.comet&&p===this.controlled)this.specialCutIn={playerId:p.id,remaining:hitStopDuration,duration:hitStopDuration,special};
+  if(b.comet&&p===this.controlled)this.specialCutIn={playerId:p.id,remaining:attackHitStopDuration,duration:attackHitStopDuration,special};
   if(b.comet)this.notify('impact',special?{...chargedImpact,special:true}:chargedImpact);
   b.targetTeam=other?1-p.team:p.team;
   this.hitLock=.2;p.cool=.45;p.action=kind;

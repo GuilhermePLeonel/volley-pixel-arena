@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 
 const steps=24;
-const edges=[-1,-.80,-.44,-.11,.11,.44,.80,1];
+const edges=[-1,-.69,.69,1];
 const bands=edges.length-1;
 const fadeDuration=.19;
 const colors={
- blue:[0x10288a,0x234bfa,0x18bdf4,0xe7ffff,0x18bdf4,0x234bfa,0x10288a],
- gold:[0x78271c,0xe35b24,0xffb12b,0xfff3b4,0xffb12b,0xe35b24,0x78271c],
+ blue:[0x12439e,0x16c8e6,0x12439e],
+ gold:[0xaa3d20,0xffae27,0xaa3d20],
 };
 
 export class PowerEffects {
- constructor(scene){
+ constructor(scene,ballRadius){
+  this.ballRadius=ballRadius;
   this.positions=new THREE.BufferAttribute(new Float32Array((steps+1)*bands*6),3);
   this.positions.setUsage(THREE.DynamicDrawUsage);
   this.colors=new THREE.BufferAttribute(new Float32Array(this.positions.array.length),3);
@@ -72,8 +73,6 @@ export class PowerEffects {
   const arc=.5*shot.gravity*time*time;
   for(let step=0;step<=steps;step++){
    const fraction=step/steps;
-   const width=(shot.special?.38:.25)*Math.min(1,distance/.65)*
-    (.035+.965*fraction**1.12)*(step%3===1?.72:1);
    this.row.copy(this.from).lerp(this.to,fraction);
    this.row.y+=arc*fraction*(1-fraction);
    this.direction.subVectors(this.to,this.from);
@@ -81,7 +80,7 @@ export class PowerEffects {
    this.eye.subVectors(camera.position,this.row);
    this.lateral.crossVectors(this.direction,this.eye).normalize();
    for(let band=0;band<bands;band++)for(let edge=0;edge<2;edge++){
-    const offset=edges[band+edge]*width;
+    const offset=edges[band+edge]*this.ballRadius;
     this.positions.setXYZ((step*bands+band)*2+edge,this.row.x+this.lateral.x*offset,
      this.row.y+this.lateral.y*offset,this.row.z+this.lateral.z*offset);
    }

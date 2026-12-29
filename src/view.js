@@ -96,7 +96,7 @@ export class View{
   this.playerMeshes=players.map(()=>this.makePlayer());
   this.ball=makeBall();
   this.scene.add(this.ball);
-  this.powerEffects=new PowerEffects(this.scene);
+  this.powerEffects=new PowerEffects(this.scene,this.ball.geometry.parameters.radius);
   this.createWarmupArt();
   this.ballShadow=this.shadow(.3);
   this.createSetIndicator();
@@ -226,8 +226,9 @@ export class View{
   const coach=this.coaches[0].sprite;
   const anchor=this.projectStage(coach.position,0,coach.scale.y*(1-coach.center.y),width,height);
   const players=this.playerMeshes.filter(({model})=>model.root.visible).map(({model})=>{
-   const leftTop=this.projectStage(model.root.position,-.58,2,width,height);
-   const rightBottom=this.projectStage(model.root.position,.58,0,width,height);
+   const {scale,position}=model.root;
+   const leftTop=this.projectStage(position,-.58*scale.x,2*scale.y,width,height);
+   const rightBottom=this.projectStage(position,.58*scale.x,0,width,height);
    return {left:leftTop.x-6,top:leftTop.y-6,right:rightBottom.x+6,bottom:rightBottom.y+6};
   });
   const centered=anchor.x-w/2;
@@ -337,7 +338,7 @@ export class View{
    model.update(p,{dt:p===attacker?dt:worldDt,time:game.clock,frozenHit:p===attacker,
     flight:game.flight,clock:game.clock,power});
    shadow.position.set(p.x,.1,p.z);
-   shadow.scale.setScalar(1-p.y*.12);
+   shadow.scale.setScalar(model.root.scale.x*(1-p.y*.12));
    marker.position.set(p.x,.11,p.z);
    marker.scale.setScalar(controlled?1.2:.81);
    marker.material.color.set(controlled?0xffcc83:game.teams[p.team].primary);

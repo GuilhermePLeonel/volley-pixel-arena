@@ -4,25 +4,11 @@ import {athleteById} from './roster.js';
 
 const sphere=new THREE.SphereGeometry(1,20,13);
 const shoes=new RoundedBoxGeometry(1,1,1,1,.21);
+const modelScale=.85;
 const tones=new THREE.DataTexture(new Uint8Array([54,144,250]),3,1,THREE.RedFormat);
 tones.minFilter=tones.magFilter=THREE.NearestFilter;
 tones.needsUpdate=true;
 const ink=new THREE.Color(0x222437);
-const crown=new THREE.SphereGeometry(1,18,7,0,Math.PI*2,0,1.22);
-const quiff=new THREE.Shape();
-quiff.moveTo(-.91,.45);
-quiff.lineTo(-1.16,.83);
-quiff.lineTo(-.80,.88);
-quiff.lineTo(-1.12,1.18);
-quiff.quadraticCurveTo(-.45,1.28,.12,1.04);
-quiff.lineTo(.56,1.51);
-quiff.quadraticCurveTo(.86,1.19,.91,.83);
-quiff.lineTo(1.12,1.02);
-quiff.lineTo(.95,.47);
-quiff.closePath();
-const quiffGeometry=new THREE.ExtrudeGeometry(quiff,{
- depth:.88,bevelEnabled:true,bevelSegments:1,bevelSize:.065,bevelThickness:.065,curveSegments:5,
-}).translate(0,0,-.46);
 
 let face;
 function faceTexture(){
@@ -33,6 +19,16 @@ function faceTexture(){
  const ctx=canvas.getContext('2d');
  ctx.fillStyle='#fff';
  ctx.fillRect(0,0,256,128);
+ ctx.fillStyle='#645457';
+ ctx.beginPath();
+ ctx.moveTo(0,0);
+ ctx.lineTo(256,0);
+ for(let x=256;x>=0;x-=4){
+  const front=Math.cos((x-64)*Math.PI/128);
+  ctx.lineTo(x,45-10*front);
+ }
+ ctx.closePath();
+ ctx.fill();
  ctx.fillStyle=ctx.strokeStyle='#201724';
  for(const [i,x] of [54,74].entries()){
   ctx.beginPath();
@@ -148,6 +144,7 @@ function shape(parent,geometry,material,x,y,z){
 export class PlayerModel {
  constructor(){
   this.root=new THREE.Group();
+  this.root.scale.setScalar(modelScale);
   this.kit={
    kitPrimary:{value:new THREE.Color()},
    kitTrim:{value:new THREE.Color()},
@@ -157,10 +154,8 @@ export class PlayerModel {
   const head=toonMaterial(0,this.kit,faceTexture());
   const uniform=toonMaterial(1,this.kit);
   const shoe=toonMaterial(2,this.kit);
-  const hair=toonMaterial(0,this.kit);
-  hair.color.setHex(0x352735);
   this.skinMaterials=[skin,head];
-  this.materials=[skin,head,uniform,shoe,hair];
+  this.materials=[skin,head,uniform,shoe];
   this.body=new THREE.Group();
   this.root.add(this.body);
   this.trunk=shape(this.body,sphere,uniform,.255,.333,.205);
@@ -168,9 +163,6 @@ export class PlayerModel {
   this.headPivot.position.y=.835;
   this.body.add(this.headPivot);
   this.head=shape(this.headPivot,sphere,head,.425,.405,.365);
-  shape(this.headPivot,crown,hair,.439,.428,.375);
-  const fringe=shape(this.headPivot,quiffGeometry,hair,.394,.34,.37);
-  fringe.position.z=.095;
   this.hands=[-1,1].map(()=>shape(this.body,sphere,skin,.142,.142,.142));
   this.feet=[-1,1].map(()=>shape(this.root,shoes,shoe,.268,.187,.34));
   this.pose=new Float32Array(ready);
@@ -251,7 +243,7 @@ export class PlayerModel {
   if((attacking||serving)&&justHit&&t<.24){
    const ball=this.impact.copy(flight.origin);
    this.body.worldToLocal(ball);
-   const reach=ball.clampLength(0,1.58);
+   const reach=ball.clampLength(0,1.58/modelScale);
    this.hands[1].position.lerp(reach,(1-smooth(t/.24))*.97);
   }
   for(const hand of this.hands){
