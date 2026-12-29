@@ -9,17 +9,12 @@ const trunkGeometry=new THREE.LatheGeometry([
  [0,-1],[.68,-1],[.84,-.97],[.95,-.86],[1,-.68],[1,.63],[.97,.79],
  [.87,.94],[.72,1],[0,1],
 ].map(([radius,y])=>new THREE.Vector2(radius,y)),24);
-const headGeometry=new THREE.SphereGeometry(1,34,24);
-const headPositions=headGeometry.attributes.position;
-for(let i=0;i<headPositions.count;i++){
- const x=headPositions.getX(i),y=headPositions.getY(i),z=headPositions.getZ(i);
- const cheek=THREE.MathUtils.smoothstep(y,-.94,-.30);
- const jawWidth=.67+.33*cheek;
- const nose=z>0?.145*Math.exp(-x*x*52-(y+.08)**2*38)*z**2:0;
- const chin=z>0?.13*Math.exp(-x*x*9-(y+.65)**2*25)*z:0;
- headPositions.setXYZ(i,x*jawWidth,y,z*(z<0?1.04:1)+nose+chin);
-}
-headGeometry.computeVertexNormals();
+const headGeometry=new THREE.LatheGeometry([
+ [0,-1],[.59,-1],[.78,-.96],[.90,-.84],[.95,-.65],
+ [1,.47],[.99,.67],[.91,.85],[.77,.96],[.61,1],[0,1],
+].map(([radius,y])=>new THREE.Vector2(radius,y)),32).rotateY(-Math.PI/2);
+const headUV=headGeometry.attributes.uv;
+for(let i=0;i<headUV.count;i++)headUV.setY(i,(headGeometry.attributes.position.getY(i)+1)*.5);
 const tones=new THREE.DataTexture(new Uint8Array([54,144,250]),3,1,THREE.RedFormat);
 tones.minFilter=tones.magFilter=THREE.NearestFilter;
 tones.needsUpdate=true;
@@ -106,7 +101,7 @@ const smooth=t=>t*t*(3-2*t);
 // Torso height/lean/twist, then the positions of the hands and feet.
 const pose=(body,left,right,leftFoot=[-.20,.105,.05],rightFoot=[.20,.105,-.06])=>
  [...body,...left,...right,...leftFoot,...rightFoot];
-const ready=pose([.65,.13,0],[-.38,-.03,.18],[.38,-.03,.18]);
+const ready=pose([.65,.13,0],[-.47,-.04,.15],[.47,-.04,.15]);
 const plant=pose([.45,.43,-.22],[-.54,-.17,-.55],[.56,-.14,-.58],[-.27,.105,.14],[.27,.105,-.19]);
 const rise=pose([.79,-.17,0],[-.52,1.14,.38],[.52,1.14,.38],[-.23,.01,-.26],[.23,.01,-.26]);
 const load=pose([.75,-.36,-.61],[-.56,.98,.55],[.67,.78,-.71],[-.33,.29,.18],[.33,.48,-.47]);
@@ -174,12 +169,12 @@ export class PlayerModel {
   this.root.add(this.body);
   this.trunk=shape(this.body,trunkGeometry,uniform,.255,.333,.205);
   this.headPivot=new THREE.Group();
-  this.headPivot.position.y=.795;
+  this.headPivot.position.y=.86;
   this.body.add(this.headPivot);
-  this.head=shape(this.headPivot,headGeometry,head,.388,.382,.339);
+  this.head=shape(this.headPivot,headGeometry,head,.31,.324,.277);
   this.ears=[-1,1].map(side=>{
-   const ear=shape(this.headPivot,sphere,skin,.057,.086,.063);
-   ear.position.set(side*.365,-.037,-.033);
+   const ear=shape(this.headPivot,sphere,skin,.044,.066,.050);
+   ear.position.set(side*.30,-.035,-.038);
    return ear;
   });
   this.hands=[-1,1].map(()=>shape(this.body,sphere,skin,.142,.142,.142));
@@ -246,17 +241,18 @@ export class PlayerModel {
   const blend=frozenHit?1:1-Math.exp(-dt*(snap?58:27));
   for(let i=0;i<target.length;i++)this.pose[i]=mix(this.pose[i],target[i],blend);
   const [height,lean,twist]=this.pose;
-  this.body.position.y=height;
+  this.body.position.y=height+.048;
   this.body.rotation.set(lean,twist,-twist*.24);
   const compression=unit((.65-height)*3+Math.max(0,lean)*.32);
   const stretch=unit((height-.65)*5);
   this.trunk.scale.set(.255*(1+.17*compression-.07*stretch),.333*(1-.25*compression+.16*stretch),.205);
-  this.headPivot.position.y=.795-.11*compression+.09*stretch;
+  this.headPivot.position.y=.86-.085*compression+.060*stretch;
   this.headPivot.rotation.set(-lean*.36,-twist*.24,twist*.16);
   this.hands[0].position.fromArray(this.pose,3);
   this.hands[1].position.fromArray(this.pose,6);
   for(const [index,foot] of this.feet.entries()){
    foot.position.fromArray(this.pose,9+3*index);
+   foot.position.x+=(index?1:-1)*(.022+.035*compression);
    foot.rotation.set(airborne?-.50*foot.position.z+lean*.28:0,index?.18:-.18,0);
    foot.scale.z=.34*(1+.37*Math.abs(foot.position.z));
   }
@@ -277,9 +273,20 @@ export class PlayerModel {
     hand.position.lerp(this.impact,weight);
    });
   }
-  for(const hand of this.hands){
-   const reach=unit((hand.position.length()-.55)*1.25);
-   hand.rotation.x=hand.position.z*.42;
+  for(const [index,hand] of this.hands.entries()){
+   const position=hand.position,torso=this.trunk.scale;
+   const vertical=Math.max(0,Math.abs(position.y)-torso.y*.74)/.24;
+   const clearance=Math.sqrt(Math.max(0,1-vertical*vertical));
+   const horizontal=Math.hypot(position.x/(torso.x+.18),position.z/(torso.z+.18));
+   if(horizontal<clearance){
+    if(horizontal<.001)position.x=(index?1:-1)*clearance*(torso.x+.18);
+    else{
+     position.x*=clearance/horizontal;
+     position.z*=clearance/horizontal;
+    }
+   }
+   const reach=unit((position.length()-.55)*1.25);
+   hand.rotation.x=position.z*.42;
    hand.scale.set(.141*(1-.12*reach),.141*(1+.37*reach),.141);
   }
  }

@@ -6,8 +6,8 @@ const sides=16;
 const rows=steps+1+cap*2;
 const fadeDuration=.20;
 const colors={
- blue:[0x136dde,0x76eaff],
- gold:[0xe77524,0xffe76e],
+ blue:[0x1462ff,0x5df3ff],
+ gold:[0xff7315,0xffe756],
 };
 
 export class PowerEffects {
@@ -33,39 +33,51 @@ export class PowerEffects {
   const material=new THREE.ShaderMaterial({
    transparent:true,depthWrite:false,
    uniforms:{
-    shade:{value:new THREE.Color()},light:{value:new THREE.Color()},fade:{value:1},
+    shade:{value:new THREE.Color()},light:{value:new THREE.Color()},fade:{value:1},halo:{value:0},
    },
    vertexShader:`
     attribute float progression;
+    uniform float halo;
     varying float trailProgress;
     varying vec3 trailNormal,eyePosition;
     void main(){
      trailProgress=progression;
      trailNormal=normalize(normalMatrix*normal);
-     vec4 pos=modelViewMatrix*vec4(position,1.0);
+     vec4 pos=modelViewMatrix*vec4(position+normal*halo*.065,1.0);
      eyePosition=-pos.xyz;
      gl_Position=projectionMatrix*pos;
     }
    `,
    fragmentShader:`
     uniform vec3 shade,light;
-    uniform float fade;
+    uniform float fade,halo;
     varying float trailProgress;
     varying vec3 trailNormal,eyePosition;
     void main(){
      float facing=max(0.0,dot(normalize(trailNormal),normalize(eyePosition)));
-     float softEdge=smoothstep(0.03,.72,facing);
-     float freshness=mix(.34,1.0,pow(trailProgress,.64));
-     vec3 color=mix(shade,light,softEdge*.76+freshness*.16);
-     gl_FragColor=vec4(color,.62*softEdge*freshness*fade);
+     float softEdge=smoothstep(.025,.58,facing);
+     float freshness=mix(.64,1.0,pow(trailProgress,.68));
+     float core=smoothstep(.80,.99,facing);
+     vec3 color=mix(mix(shade,light,.18+softEdge*.61),vec3(.91,1.0,.97),core*.60);
+     float glow=smoothstep(.0,.84,facing);
+     if(halo>0.0)color=mix(shade,light,.53);
+     float alpha=mix(.88*softEdge,.31*glow,halo)*freshness*fade;
+     gl_FragColor=vec4(color,alpha);
      #include <colorspace_fragment>
     }
    `,
   });
   this.trail=new THREE.Mesh(geometry,material);
+  const glow=material.clone();
+  Object.assign(glow.uniforms,material.uniforms,{halo:{value:1}});
+  glow.blending=THREE.AdditiveBlending;
+  this.halo=new THREE.Mesh(geometry,glow);
+  this.halo.frustumCulled=false;
+  this.halo.visible=false;
+  this.halo.renderOrder=this.trail.renderOrder+1;
   this.trail.frustumCulled=false;
   this.trail.visible=false;
-  scene.add(this.trail);
+  scene.add(this.trail,this.halo);
   this.from=new THREE.Vector3();
   this.to=new THREE.Vector3();
   this.direction=new THREE.Vector3();
@@ -85,13 +97,13 @@ export class PowerEffects {
    this.fade=fadeDuration;
   }
   const shot=this.shot;
-  if(!shot){this.trail.visible=false;return;}
+  if(!shot){this.trail.visible=this.halo.visible=false;return;}
 
   this.from.copy(shot.origin);
   this.to.copy(shot.end??ball);
   const distance=this.from.distanceTo(this.to);
   if(shot.end)this.fade=Math.max(0,this.fade-dt);
-  this.trail.visible=distance>.025&&this.fade>0;
+  this.trail.visible=this.halo.visible=distance>.025&&this.fade>0;
   if(!this.trail.visible)return;
   const {uniforms}=this.trail.material;
   uniforms.fade.value=this.fade/fadeDuration;
