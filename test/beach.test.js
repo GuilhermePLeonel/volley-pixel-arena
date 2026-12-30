@@ -161,7 +161,7 @@ test('mira rival fica oculta durante o levantamento e a pausa de impacto',()=>{
  assert.equal(g.rivalAim,null);
  tick(g,20);
  assert.equal(g.rivalAim,null);
- tick(g,70);
+ for(let i=0;i<70&&g.flight.kind==='set';i++)tick(g,1);
  assert.equal(g.flight.team,1);
  assert.equal(g.flight.kind,'attack');
  if(g.ballHold)assert.equal(g.rivalAim,null);
@@ -282,4 +282,21 @@ test('no salto da praia só há rebote com bloqueio ativo ou golpe',()=>{
  assert.equal(g.tryBlock(1,3,0),false);
  g.swing();
  assert.ok(g.tryBlock(1,3,0));
+});
+
+test('parceiro abre espaço para o usuário receber, prepara o levantamento e cobre se ele sair',()=>{
+ const g=create(),user=g.controlled,mate=g.players[1];
+ g.awaitUserServe=false;
+ g.hitLock=0;
+ Object.assign(user,{x:-6,z:.5});
+ Object.assign(mate,{x:-6,z:0});
+ Object.assign(g.ball,{live:true,targetTeam:0,x:-6,z:0,y:1.8,vy:-2,vx:0,vz:0});
+ g.trackFlight('serve',g.players[6],{x:-6,z:0});
+ g.updateBots(1/60);
+ assert.equal(g.flight.kind,'serve');
+ assert.ok(mate.x>-6&&mate.z<0);
+ user.z=3;
+ g.updateBots(1/60);
+ assert.equal(g.flight.kind,'pass');
+ assert.equal(g.flight.playerId,mate.id);
 });

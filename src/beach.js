@@ -246,7 +246,10 @@ export class BeachGame extends Game{
   const target=intercept(b,n===3?3.58:n===2?2.12:1.76);
   const coverage=this.defensivePair(team,n);
   const available=pair.filter(p=>(n===3||!airborne(p))&&!p.recoil&&!p.hitHold&&p.id!==r.last&&!this.isBlockedHitter(p));
-  const chosen=available.sort((a,b)=>dist(a,target)-dist(b,target))[0];
+  const user=this.controlled;
+  const receiving=team===0&&n===1&&available.includes(user)&&!user.dive&&
+   (dist(user,target)<=.85+Math.min(.6,target.time*2)||b.vy<0&&b.y<=1.86&&dist(user,b)<=.85);
+  const chosen=receiving?user:available.sort((a,b)=>dist(a,target)-dist(b,target))[0];
   const read=team===0?this.readCursor(chosen,n):null;
   for(const p of this.duos){
    if(p===this.controlled||p.hitHold||p.recoil)continue;
@@ -254,7 +257,12 @@ export class BeachGame extends Game{
    const speed=p.team?({'Fácil':3.45,'Normal':4.35,'Difícil':5.1}[this.difficulty]??4.35):5.15;
    // The blocker must land before starting a chase, even after the attack crosses.
    if(airborne(p)&&p.actionPose==='block')continue;
-   if(p===coverage?.blocker){
+   if(receiving&&p.team===0){
+    // The pass targets the partner's position at contact. Open a lane before it.
+    const lane=Math.abs(user.z)>2.4?-Math.sign(user.z):p.z>=user.z?1:-1;
+    const clear=Math.abs(user.x+2.4)<1.8||dist(p,user)<1.55;
+    move(p,{x:-2.4,z:clear?user.z+lane*2:user.z*.32},dt,speed);
+   }else if(p===coverage?.blocker){
     const net=coverage.net;
     move(p,net,dt,speed);
     if(n===3&&target.time<.34&&Math.abs(p.x)<1.13&&Math.abs(p.z-net.z)<.85&&!airborne(p)){
