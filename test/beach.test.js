@@ -154,17 +154,19 @@ test('prazo do saque inclui lançamento e respeita pausa e treino',()=>{
  assert.equal(create({beachDrill:'set'}).serveSeconds,null);
 });
 
-test('mira rival é definida no levantamento e acompanha o destino do ataque',()=>{
+test('mira rival fica oculta durante o levantamento e a pausa de impacto',()=>{
  const g=create();
  const {setter}=pass(g,1,0);
  assert.ok(g.contact(setter,g.aim,.45,true,null,2));
- assert.ok(g.rivalAim.x<0&&g.aimValid(g.rivalAim));
- const target={...g.rivalAim};
+ assert.equal(g.rivalAim,null);
  tick(g,20);
- assert.deepEqual(g.rivalAim,target);
+ assert.equal(g.rivalAim,null);
  tick(g,70);
  assert.equal(g.flight.team,1);
  assert.equal(g.flight.kind,'attack');
+ if(g.ballHold)assert.equal(g.rivalAim,null);
+ tick(g,3);
+ if(g.ballHold)tick(g,Math.ceil(g.ballHold.remaining*60)+1);
  assert.deepEqual(g.rivalAim,g.flight.target);
  g.point(0,'fim');assert.equal(g.rivalAim,null);
 });
@@ -188,16 +190,19 @@ test('defensor lê com atraso e sorteia o erro apenas uma vez por jogada',t=>{
  assert.equal(g.readCursor(g.controlled,3).target.z,3);
 });
 
-test('a mira do saque aparece antes do golpe e permite antecipar a recepção',()=>{
+test('a mira do saque só aparece depois que a bola sai da mão',()=>{
  const g=create();
  g.rules.server=1;
  g.serve();
- const {x,z}=g.rivalAim;
+ assert.equal(g.rivalAim,null);
+ const {x,z}=g.plannedAim;
  const start=g.controlled.z;
  g.keys.d=true;tick(g,10);
  assert.ok(g.controlled.z>start);
  g.keys.d=false;
  g.doServe();
+ assert.equal(g.rivalAim,null);
+ tick(g,1);
  assert.equal(g.rivalAim.x,x);
  assert.equal(g.rivalAim.z,z);
  assert.equal(g.rivalAim,g.flight.target);

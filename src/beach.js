@@ -35,7 +35,7 @@ export class BeachGame extends Game{
  }
  serve(){
   super.serve();
-  this.rivalAim=null;
+  this.plannedAim=null;
   this.read=null;
   const choice=this.options.athlete??'leonel';
   this.controlled=this.players[0];
@@ -59,7 +59,7 @@ export class BeachGame extends Game{
   Object.assign(this.ball,{x:server.x,z:server.z});
   this.awaitUserServe=server===this.controlled;
   this.message=this.awaitUserServe?'Seu saque':server.team?'Saque adversário':'Saque da dupla';
-  if(!this.drill&&server.team)this.rivalAim={x:-5.8-Math.random()*2.05,z:(Math.random()-.5)*7.15};
+  if(!this.drill&&server.team)this.plannedAim={x:-5.8-Math.random()*2.05,z:(Math.random()-.5)*7.15};
   this.serveSeconds=this.drill?null:this.awaitUserServe?10:8;
   if(!this.drill&&!this.awaitUserServe)this.timer=1.6+Math.random()*2.4;
   if(this.drill){
@@ -87,7 +87,7 @@ export class BeachGame extends Game{
  }
  doServe(manual=null){
   this.serveSeconds=null;
-  super.doServe(manual,this.rivalAim);
+  super.doServe(manual,this.plannedAim);
  }
  canDirectBlock(){
   const p=this.controlled;
@@ -143,7 +143,7 @@ export class BeachGame extends Game{
  }
  point(team,reason){
   this.serveSeconds=null;
-  this.rivalAim=null;
+  this.plannedAim=null;
   this.releaseBlock();
   if(!this.drill)return super.point(team,reason);
   this.finishComet(this.ball.x,this.ball.y,this.ball.z);
@@ -170,9 +170,9 @@ export class BeachGame extends Game{
   }
   const ok=super.contact(p,target,power,forced,mate.id,button,plan);
   if(!ok)return false;
-  if(this.flight.kind==='set'&&this.rivalAim){
+  if(this.flight.kind==='set'&&this.plannedAim){
    const contact=intercept(this.ball,3.58);
-   this.rivalAim=this.planShot(mate,this.rivalAim,.7,3,0,{...contact,y:3.58}).destination;
+   this.plannedAim=this.planShot(mate,this.plannedAim,.7,3,0,{...contact,y:3.58}).destination;
   }
   if(this.flight.kind==='pass')this.message=p.team?'Recepção adversária':mate===this.controlled?'Sua vez de levantar':'Avance para atacar';
   if(this.flight.kind==='set')this.message=p.team?'Levantamento adversário':mate===this.controlled?'Ataque no alvo verde':'Levantamento para a dupla';
@@ -190,15 +190,18 @@ export class BeachGame extends Game{
   super.trackFlight(kind,p,target);
   this.read=null;
   this.coverage=null;
-  this.rivalAim=null;
+  this.plannedAim=null;
   if(this.drill)return;
   if(kind==='set'&&p.team===1){
    // Commit to a lane when the set leaves the hands, before the attacker jumps.
    const z=Math.random()*8.6-4.3;
-   this.rivalAim={x:-5.1-Math.random()*4.1,z};
-  }else if(p.team===1&&['attack','tip','free','serve'].includes(kind)){
-   this.rivalAim=this.flight.target;
+   this.plannedAim={x:-5.1-Math.random()*4.1,z};
   }
+ }
+ get rivalAim(){
+  const f=this.flight;
+  if(this.drill||!this.ball.live||f?.team!==1||this.ballHold||this.ball.x===f.origin.x)return null;
+  return ['attack','tip','free','serve'].includes(f.kind)?f.target:null;
  }
  readCursor(chosen,n){
   if(this.drill||chosen!==this.controlled||n<2||!this.flight)return null;
@@ -280,7 +283,7 @@ export class BeachGame extends Game{
   if(n<3){
    if(b.y<=(n===2?2.12:1.86))this.contact(chosen,target,.45,true,null,2);
   }else if(b.y<=3.6&&this.canReachBall(chosen)){
-   const aim=this.rivalAim??{x:-side(team)*(6.2+Math.random()*2.25),z:Math.random()*8.4-4.2};
+   const aim=this.plannedAim??{x:-side(team)*(6.2+Math.random()*2.25),z:Math.random()*8.4-4.2};
    const strong=chosen.y>1.4&&b.y>3.25;
    this.contact(chosen,aim,strong&&Math.random()<.34?1:.7,true,null,strong?0:2);
   }

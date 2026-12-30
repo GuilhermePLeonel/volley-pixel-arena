@@ -74,7 +74,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <h2 id="beachHelpTitle">JOGADAS DA DUPLA</h2>
  <dl>
  <dt>SAQUE</dt><dd>Você tem 10 s para sacar e pode recuar 5 m. Os bots têm até 8 s. Bata para sacar parado ou use o pulo para lançar, pule de novo e bata no alto.</dd>
- <dt>DEFESA</dt><dd>A mira vermelha indica o alvo do saque ou ataque adversário. Um fecha a rede, o outro cobre o fundo. A defesa automática só funciona no chão.</dd>
+ <dt>DEFESA</dt><dd>Após o golpe, a mira vermelha indica onde a bola vai cair. Um fecha a rede, o outro cobre o fundo. A defesa automática só funciona no chão.</dd>
  <dt>BLOQUEIO</dt><dd>No computador, pule junto à rede e segure o botão direito no ar. Use A ou D para direcionar as mãos.</dd>
  <dt>1 · RECEPÇÃO</dt><dd>Entre sob a bola para passar. Quem recebe vai atacar. Avance para a rede enquanto a dupla se prepara.</dd>
  <dt>2 · LEVANTAMENTO</dt><dd>Se a dupla recebeu, vá ao círculo branco. Basta ficar sob a bola. O alvo fica a meio caminho entre o parceiro e a rede, na mesma direção lateral. Ele não se move depois do toque.</dd>
@@ -618,7 +618,7 @@ function matchHint(){
  if(game.beach&&game.awaitUserServe&&!game.serveToss)return touchLayout.matches?'ANDE · LANÇAR OU TOCAR PARA SACAR':'WASD PARA ANDAR · ESPAÇO LANÇA · CLIQUE SACA';
  if(game.beach&&!game.awaitUserServe){
   if(!touchLayout.matches&&game.canDirectBlock())return 'SEGURE O BOTÃO DIREITO · A / D MOVEM AS MÃOS';
-  if(game.rivalAim&&game.rules.server===1&&(game.serveSeconds!=null||game.serveFlight))return 'MIRA VERMELHA · POSICIONE-SE PARA RECEBER';
+  if(game.rivalAim&&game.serveFlight)return 'MIRA VERMELHA · POSICIONE-SE PARA RECEBER';
   if(game.ball.live&&game.ball.targetTeam===0){
    if(game.rules.last===game.controlled.id)return game.nextTouchNumber()===2?'AVANCE · SUA DUPLA VAI LEVANTAR':'CUBRA O ATAQUE DA DUPLA';
    if(game.nextTouchNumber()===2)return 'CÍRCULO BRANCO · AGUARDE OU PULE E BATA';

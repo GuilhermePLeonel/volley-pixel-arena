@@ -121,7 +121,7 @@ export class View{
    material.transparent=true;
    material.depthTest=false;
    material.depthWrite=false;
-   material.opacity=.92;
+   material.opacity=.45;
   }
   const ring=new THREE.Mesh(new THREE.RingGeometry(.39,.51,40),red);
   const rim=new THREE.Mesh(new THREE.RingGeometry(.51,.56,40),white);
