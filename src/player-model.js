@@ -87,7 +87,13 @@ const serveHold=pose([.67,-.06,-.14],[-.32,.07,.48],[.42,-.17,-.31]);
 const toss=pose([.73,-.14,-.40],[-.34,1.02,.43],[.54,.50,-.46]);
 const dive=pose([.32,1.16,0],[-.24,.20,.74],[.24,.20,.74],[-.26,.24,-.82],[.28,.29,-.72]);
 const recoil=pose([.49,-.68,.27],[-.66,.03,-.07],[.66,.21,.09]);
-const jumpMotion=[[0,plant],[.18,rise],[.49,load],[.66,load],[.86,ready],[1,land],[1.15,ready]];
+// Stagger reach, shoulder rotation and leg recovery through the apex.
+const drive=pose([.69,.04,-.25],[-.58,.46,.72],[.54,.27,.55],[-.21,.23,.29],[.28,.14,-.45]);
+const arch=pose([.81,-.27,-.38],[-.38,1.32,.49],[.65,1.08,-.28],[-.29,.16,.06],[.26,.42,-.57]);
+const unwind=pose([.69,-.13,-.32],[-.64,.52,.57],[.76,1.02,-.21],[-.29,.19,.38],[.25,.32,-.4]);
+const descend=pose([.63,.21,.04],[-.71,.09,.22],[.67,.31,.43],[-.30,.04,.23],[.29,.09,-.25]);
+const press=pose([.84,.25,0],[-.38,1.48,.61],[.38,1.48,.61],[-.24,.11,-.33],[.24,.13,-.35]);
+const jumpMotion=[[0,plant],[.11,drive],[.22,rise],[.36,arch],[.51,load],[.66,unwind],[.83,descend],[.95,ready],[1.02,land],[1.15,ready]];
 const swingMotion=[[0,load],[.19,strike],[.48,fold],[.86,land],[1,ready]];
 const spikeMotion=[[0,strike],[.23,fold],[.73,land],[1,ready]];
 const windupMotion=[[0,serveHold],[.18,toss],[.38,plant],[.59,rise],[.85,load],[1,strike]];
@@ -95,9 +101,11 @@ const standingMotion=[[0,serveHold],[.24,toss],[.7,load],[.86,load],[1,strike]];
 const serveMotion=[[0,strike],[.24,fold],[.68,serveHold],[1,ready]];
 const passMotion=[[0,dig],[.24,digLift],[.58,dig],[1,ready]];
 const setMotion=[[0,setReady],[.24,setRelease],[.57,setReady],[1,ready]];
-const blockMotion=[[0,plant],[.19,rise],[.36,wall],[.62,wall],[.91,setReady],[1,land],[1.15,ready]];
-const blockContact=[[0,wall],[.39,wall],[.78,setReady],[1,ready]];
-const diveMotion=[[0,dig],[.27,dive],[.57,dive],[1,ready]];
+const blockMotion=[[0,plant],[.19,rise],[.34,wall],[.49,press],[.65,wall],[.85,setReady],[.96,ready],[1.02,land],[1.15,ready]];
+const blockContact=[[0,press],[.39,wall],[.78,setReady],[1,ready]];
+const slide=pose([.24,1.34,.1],[-.31,.32,.64],[.29,.30,.66],[-.34,.37,-.74],[.29,.19,-.81]);
+const recover=pose([.4,.65,-.16],[-.45,-.22,.48],[.47,-.15,.45],[-.32,.12,.22],[.24,.23,-.51]);
+const diveMotion=[[0,dig],[.26,dive],[.55,slide],[.79,recover],[1,ready]];
 const tuck=pose([.53,.29,-.24],[-.39,.22,.34],[.42,.25,.34],[-.23,.24,.26],[.21,.29,.34]);
 const rollMotion=[[0,dig],[.24,dive],[.46,tuck],[.72,tuck],[.89,land],[1,ready]];
 const tossMotion=[[0,serveHold],[.62,toss],[1,ready]];
@@ -120,6 +128,35 @@ function sample(frames,time,out){
   const left=before?velocity((a[i]-before[1][i])/(start-before[0]),slope):0;
   const right=after?velocity(slope,(after[1][i]-b[i])/(after[0]-end)):0;
   out[i]=mix(a[i],b[i],h)+duration*t*(1-t)*(left*(1-t)-right*t);
+ }
+}
+
+function gait(out,phase,pace){
+ const stride=Math.sin(phase),swing=Math.sin(phase-.38);
+ const lift=Math.cos(phase);
+ out[0]=.635+pace*(.015-.072*Math.cos(2*phase-.5));
+ out[1]=.15+.24*pace+.045*pace*Math.sin(2*phase);
+ out[2]=.32*swing*pace;
+ for(let i=0;i<2;i++){
+  const sign=i?1:-1,hand=3+i*3,foot=9+i*3;
+  const forward=sign*swing,step=-sign*stride;
+  const knee=Math.max(0,-sign*lift);
+  out[hand]=sign*(.46+pace*(.07*lift-.11*forward));
+  out[hand+1]=-.08+pace*(.36*forward+.18*swing*swing);
+  out[hand+2]=.16+.78*pace*forward;
+  out[foot]=sign*(.19+.055*pace*knee);
+  out[foot+1]=.105+pace*knee*knee*(.46-.20*step);
+  out[foot+2]=pace*(.63*step-.16*knee);
+ }
+}
+
+// A damped spring keeps momentum when switching between unrelated poses.
+function followPose(current,speed,goal,start,end,rate,dt){
+ const decay=Math.exp(-rate*dt);
+ for(let i=start;i<end;i++){
+  const offset=current[i]-goal[i],v=speed[i]+rate*offset;
+  current[i]=goal[i]+(offset+v*dt)*decay;
+  speed[i]=(speed[i]-rate*v*dt)*decay;
  }
 }
 
@@ -198,6 +235,12 @@ export class PlayerModel {
   this.axis=new THREE.Vector3();
   this.pose=new Float32Array(ready);
   this.target=new Float32Array(ready);
+  this.poseSpeed=new Float32Array(ready.length);
+  this.pace=0;
+  this.stepAngle=0;
+  this.sway=0;
+  this.bank=0;
+  this.nod=0;
   this.impact=new THREE.Vector3();
   this.reach=new THREE.Vector3();
   this.airborne=false;
@@ -236,7 +279,18 @@ export class PlayerModel {
   else if(p.action==='run'&&!action&&!airborne&&p.jumpProgress==null)facing=p.facing;
   if(p.recoil&&!diveState)facing=p.recoil.facing;
   const turn=Math.PI/2-facing-this.root.rotation.y;
-  this.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(frozenHit?1:1-Math.exp(-dt*(p.action==='run'?22:15)));
+  const delta=Math.atan2(Math.sin(turn),Math.cos(turn));
+  const running=p.action==='run'&&!action&&!airborne&&p.jumpProgress==null;
+  const reset=frozenHit||this.lastAnim===undefined||dt>.15;
+  const travel=Math.max(0,(p.anim??0)-(this.lastAnim??0));
+  this.lastAnim=p.anim??0;
+  // Simulation ticks at 60 Hz. Smooth distance before clamping for faster displays.
+  const pace=running?(reset?1:travel/Math.max(.001,dt*4.6)):0;
+  this.pace=mix(this.pace,pace,reset?1:1-Math.exp(-dt*15));
+  const step=(p.anim??0)*3.45;
+  this.stepAngle=mix(this.stepAngle,step,reset||!running?1:1-Math.exp(-dt*72));
+  this.bank=mix(this.bank,running?Math.sin(delta)*unit(this.pace):0,reset?1:1-Math.exp(-dt*11));
+  this.root.rotation.y+=delta*(reset?1:1-Math.exp(-dt*(running?16:12)));
 
   const t=unit(1-p.actionTime/.55),target=this.target;
   const rolling=diveState?.roll||action==='roll';
@@ -245,7 +299,8 @@ export class PlayerModel {
   else if(diveState?.contact&&frozenHit)target.set(dive);
   else if(p.recoil)sample(recoilMotion,p.recoil.progress+p.recoil.groundTime,target);
   else if(p.blockShift!=null){
-   target.set(wall);
+   const extension=Math.sin(Math.PI*unit(jump));
+   for(let i=0;i<target.length;i++)target[i]=mix(wall[i],press[i],extension);
    // Local X points to screen left when facing the net.
    target[3]-=p.blockShift/modelScale;
    target[6]-=p.blockShift/modelScale;
@@ -273,31 +328,46 @@ export class PlayerModel {
     target[8]-=.25*step;
    }
   }
-  else if(p.action==='run'){
-   const stride=Math.sin(p.anim*3.7);
-   target.set(ready);
-   target[0]+=.095*Math.abs(stride);
-   target[1]=.42;
-   target[2]=.32*stride;
-   target[4]=-.10+.39*stride;target[5]=.10-.79*stride;
-   target[7]=-.10-.39*stride;target[8]=.10+.79*stride;
-   target[10]=.105+.48*Math.max(0,stride);target[11]=.77*stride;
-   target[13]=.105+.48*Math.max(0,-stride);target[14]=-.77*stride;
+  else if(running){
+   gait(target,this.stepAngle,.34+.66*unit(this.pace));
   }else{
+   const breath=time*3.45+p.id*1.71;
    target.set(ready);
-   target[0]+=.019*Math.sin(time*4+p.id);
+   target[0]+=.025*Math.sin(breath);
+   target[1]+=.023*Math.sin(breath-.55);
+   target[2]+=.044*Math.sin(breath*.53);
+   target[4]+=.034*Math.sin(breath-.88);
+   target[7]+=.034*Math.sin(breath-1.1);
+  }
+  // Let the feet trail a takeoff and settle under the body before landing.
+  if(airborne&&!action&&!diveState&&!p.recoil&&p.blockShift==null){
+   const arc=Math.sin(Math.PI*unit(jump));
+   target[11]-=.11*arc;
+   target[14]-=.17*arc;
+   target[10]+=.064*arc;
   }
   const snap=(attacking||serving)&&t<.11;
-  const blend=frozenHit?1:1-Math.exp(-dt*(snap?58:27));
-  for(let i=0;i<target.length;i++)this.pose[i]=mix(this.pose[i],target[i],blend);
+  if(reset){
+   this.pose.set(target);
+   this.poseSpeed.fill(0);
+  }else{
+   followPose(this.pose,this.poseSpeed,target,0,3,snap?94:running?43:37,dt);
+   followPose(this.pose,this.poseSpeed,target,3,9,snap?110:running?48:39,dt);
+   followPose(this.pose,this.poseSpeed,target,9,15,running?70:38,dt);
+  }
   const [height,lean,twist]=this.pose;
+  const sway=running ? .067*Math.cos(this.stepAngle-.5)*unit(this.pace):
+   !action&&!airborne&&!p.recoil ? .022*Math.sin(time*1.9+p.id):0;
+  this.sway=mix(this.sway,sway,reset?1:1-Math.exp(-dt*19));
+  this.nod=mix(this.nod,lean,reset?1:1-Math.exp(-dt*14));
+  this.body.position.x=this.sway+.08*this.bank;
   this.body.position.y=height+.048+.17*unit((height-.31)/.34);
-  this.body.rotation.set(lean,twist,-twist*.24);
+  this.body.rotation.set(lean,twist,-twist*.2-this.sway-.22*this.bank);
   const compression=unit((.65-height)*3+Math.max(0,lean)*.32);
   const stretch=unit((height-.65)*5);
   this.trunk.scale.set(.255*(1+.17*compression-.07*stretch),.333*(1-.25*compression+.16*stretch),.205);
   this.headPivot.position.y=.68-.062*compression+.046*stretch;
-  this.headPivot.rotation.set(-lean*.36-(this.inCourt?.19:0),-twist*.24,twist*.16);
+  this.headPivot.rotation.set(-lean*.68+this.nod*.27-(this.inCourt?.19:0),-twist*.49+.19*this.bank,twist*.16+this.sway*.65);
   if(p.recoil){
    const {progress,groundTime}=p.recoil;
    const limp=smooth(unit(progress*2))*(1-smooth(unit((groundTime-.72)/.24)));
