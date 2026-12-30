@@ -443,7 +443,8 @@ export class Game{
   const gap=p=>Math.abs(p.z+(p.blockShift??0)-crossZ);
   const blockers=this.players.slice(team*6,team*6+6).filter(p=>
    !p.inactive&&!p.hitHold&&!p.recoil&&(this.beach||isFront(p,this.rules.rotation[team]))&&p.role!=='Líbero'&&p.y>.17&&
-   (p.actionPose==='block'||p===this.controlled)&&Math.abs(p.x)<(p.blockShift!=null?1.58:1.13)&&
+   (p.actionPose==='block'||p===this.controlled&&(!this.beach||p.blockShift!=null||
+    p.actionPose==='swing'&&p.actionTime>.3))&&Math.abs(p.x)<(p.blockShift!=null?1.58:1.13)&&
    gap(p)<.68&&crossY<2.47+p.y);
   if(!blockers.length)return false;
   const defender=blockers.reduce((a,b)=>gap(a)<gap(b)?a:b);

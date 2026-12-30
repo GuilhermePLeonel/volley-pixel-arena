@@ -56,7 +56,7 @@ test('cada dupla levanta para a última posição do parceiro e congela o alvo n
  }
 });
 
-test('ataque de segunda sobrepõe levantamento e erro no ar permite salvar o passe',()=>{
+test('ataque de segunda sobrepõe levantamento e erro no ar permite salvar o passe após pousar',()=>{
  const g=create();
  pass(g,0,0);
  Object.assign(g.controlled,{y:1.9,vy:1,attackJump:true});
@@ -73,6 +73,8 @@ test('ataque de segunda sobrepõe levantamento e erro no ar permite salvar o pas
  assert.equal(h.controlled.actionPose,'swing');
  assert.equal(h.rules.touches,1);
  h.ball.z=h.controlled.z;
+ assert.equal(h.autoContact(),false);
+ Object.assign(h.controlled,{y:0,vy:0,attackJump:false});
  assert.ok(h.autoContact());
  assert.equal(h.flight.kind,'set');
 });
@@ -223,4 +225,56 @@ test('bloqueio dirigido só ativa no salto e muda o alcance para o lado escolhid
   g.releaseBlock();
   assert.equal(p.blockShift,null);
  }
+});
+
+test('as duas duplas dividem rede e fundo, e a dupla acompanha a escolha do usuário',()=>{
+ for(const team of [0,1]){
+  const g=create();
+  const {setter}=pass(g,team,1);
+  assert.ok(g.contact(setter,g.aim,.45,true,null,2));
+  g.updateBots(1/60);
+  const {blocker,defender}=g.coverage;
+  assert.equal(blocker.team,1-team);
+  assert.notEqual(blocker,defender);
+  if(team===1){
+   assert.equal(defender,g.controlled);
+   g.controlled.x=-1.1;
+   g.updateBots(1/60);
+   assert.equal(g.coverage.blocker,g.controlled);
+   assert.equal(g.coverage.defender,g.players[1]);
+  }else{
+   tick(g,65);
+   assert.ok(blocker.x<1.13);
+   assert.ok(defender.x>4);
+   assert.equal(blocker.actionPose,'block');
+  }
+ }
+});
+
+test('bloqueador não persegue nem recebe o corte durante a descida',()=>{
+ const g=create(),p=g.players[1];
+ g.awaitUserServe=false;
+ Object.assign(p,{x:-1.04,z:0,y:.35,vy:-6,attackJump:true,actionPose:'block'});
+ Object.assign(g.ball,{live:true,targetTeam:0,x:p.x,z:0,y:1.55,vy:-2,vx:-5});
+ g.trackFlight('attack',g.players[6],{x:-6,z:0});
+ g.hitLock=0;
+ g.updateBots(1/60);
+ assert.equal(p.x,-1.04);
+ assert.equal(g.flight.kind,'attack');
+ assert.equal(g.contact(p,g.aim,.45,true,null,2),false);
+ Object.assign(p,{y:0,vy:0,attackJump:false});
+ g.updateBots(1/60);
+ assert.equal(g.flight.kind,'pass');
+});
+
+test('no salto da praia só há rebote com bloqueio ativo ou golpe',()=>{
+ const g=create(),p=g.controlled;
+ g.awaitUserServe=false;
+ Object.assign(p,{x:-1.04,z:0,y:1,vy:2,attackJump:true});
+ Object.assign(g.ball,{live:true,targetTeam:0,x:2,z:0,y:3,vy:-2,vx:-5});
+ g.trackFlight('attack',g.players[6],{x:-6,z:0});
+ g.hitLock=0;
+ assert.equal(g.tryBlock(1,3,0),false);
+ g.swing();
+ assert.ok(g.tryBlock(1,3,0));
 });

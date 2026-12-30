@@ -74,7 +74,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <h2 id="beachHelpTitle">JOGADAS DA DUPLA</h2>
  <dl>
  <dt>SAQUE</dt><dd>Você tem 10 s para sacar e pode recuar 5 m. Os bots têm até 8 s. Bata para sacar parado ou use o pulo para lançar, pule de novo e bata no alto.</dd>
- <dt>DEFESA</dt><dd>A mira vermelha indica o alvo do saque ou ataque adversário. Antecipe o corte e entre na trajetória da bola.</dd>
+ <dt>DEFESA</dt><dd>A mira vermelha indica o alvo do saque ou ataque adversário. Um fecha a rede, o outro cobre o fundo. A defesa automática só funciona no chão.</dd>
  <dt>BLOQUEIO</dt><dd>No computador, pule junto à rede e segure o botão direito no ar. Use A ou D para direcionar as mãos.</dd>
  <dt>1 · RECEPÇÃO</dt><dd>Entre sob a bola para passar. Quem recebe vai atacar. Avance para a rede enquanto a dupla se prepara.</dd>
  <dt>2 · LEVANTAMENTO</dt><dd>Se a dupla recebeu, vá ao círculo branco. Basta ficar sob a bola. O alvo fica a meio caminho entre o parceiro e a rede, na mesma direção lateral. Ele não se move depois do toque.</dd>
@@ -99,7 +99,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <details open><summary>Como jogar em dupla</summary>
  <p>Quem recebe vira atacante. A dupla levanta. Entre no círculo branco sob o passe e aguarde, sem apertar nada.</p>
  <p>O alvo verde fica a meio caminho entre o parceiro e a rede. Ele fica fixo no instante do toque.</p>
- <p>Para atacar de segunda, pule e bata antes do levantamento. Se errar, continue sob a bola para levantar.</p></details>
+ <p>Para atacar de segunda, pule e bata antes do levantamento. Se errar, aterrisse sob a bola para levantar.</p></details>
 </dialog>
 <dialog id="matchLoader" aria-labelledby="loadTitle">
  <div class="loading-panel">

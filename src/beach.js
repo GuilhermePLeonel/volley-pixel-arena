@@ -3,6 +3,7 @@ import {Game} from './game.js';
 import {BEACH_LENGTH,BEACH_WIDTH,BALL_GRAVITY,clamp,clampPlayerX,dist,launch} from './physics.js';
 
 
+const airborne=p=>p.y>0||p.vy!==0;
 const side=team=>team?1:-1;
 const partner=(game,p)=>game.players[p.team*6+1-p.index];
 const aimAt=(player)=>({x:player.x*.5,z:player.z});
@@ -157,6 +158,7 @@ export class BeachGame extends Game{
   const n=r.side===p.team?r.touches+1:1;
   const mate=partner(this,p);
   const spike=!p.dive&&p.y>.2&&button===0;
+  if(airborne(p)&&!p.dive&&!spike)return false;
   let plan=null;
   if(!spike&&n<3){
    // Take a snapshot exactly once. Nothing in the flight tracks the runner afterwards.
@@ -179,7 +181,7 @@ export class BeachGame extends Game{
  }
  autoContact(){
   const p=this.controlled,b=this.ball,n=this.nextTouchNumber();
-  if(!b.live||b.targetTeam!==0||b.vy>=0||b.y<.38||n>2||p.dive||dist(p,b)>.85)return false;
+  if(airborne(p)||!b.live||b.targetTeam!==0||b.vy>=0||b.y<.38||n>2||p.dive||dist(p,b)>.85)return false;
   // Leave the high ball available for a manual swing, even on a touch screen.
   if(b.y>(n===2?2.12:1.86))return false;
   return this.contact(p,this.aim,.42,false,null,2);
@@ -187,6 +189,7 @@ export class BeachGame extends Game{
  trackFlight(kind,p,target){
   super.trackFlight(kind,p,target);
   this.read=null;
+  this.coverage=null;
   this.rivalAim=null;
   if(this.drill)return;
   if(kind==='set'&&p.team===1){
@@ -210,11 +213,26 @@ export class BeachGame extends Game{
    const z=read.miss?aim.z+(aim.z>0?-3.3:3.3):aim.z;
    read.target={x,z:clamp(z,-4.9,4.9)};
    read.next=this.clock+.16;
-   const [a,b]=this.pairs[1];
-   read.defender??=n===3&&Math.abs(this.setTarget?.x)<2.8?b:
-    dist(a,read.target)<dist(b,read.target)?a:b;
   }
   return read;
+ }
+ defensivePair(team,n){
+  if(this.drill||n<2)return null;
+  const [a,b]=this.pairs[1-team];
+  const z=this.setTarget?.z??this.players[this.rules.last]?.z??0;
+  const net={x:side(a.team)*1.04,z};
+  // Keep roles stable through the set. A human approaching the net takes priority.
+  if(!this.coverage){
+   const blocker=a===this.controlled?(Math.abs(a.x)<2.6?a:b):
+    dist(a,net)<dist(b,net)?a:b;
+   this.coverage={blocker,defender:partner(this,blocker),net};
+  }
+  const c=this.coverage;
+  if(a===this.controlled&&!airborne(b)){
+   if(Math.abs(a.x)<2.3){c.blocker=a;c.defender=b}
+   else if(Math.abs(a.x)>3.3){c.blocker=b;c.defender=a}
+  }
+  return c;
  }
  updateBots(dt){
   const b=this.ball,team=b.targetTeam,r=this.rules;
@@ -223,26 +241,34 @@ export class BeachGame extends Game{
   if(this.drill==='receive'&&team===0&&n===1)return;
   const pair=this.pairs[team];
   const target=intercept(b,n===3?3.58:n===2?2.12:1.76);
-  const available=pair.filter(p=>!p.recoil&&!p.hitHold&&p.id!==r.last&&!this.isBlockedHitter(p));
+  const coverage=this.defensivePair(team,n);
+  const available=pair.filter(p=>(n===3||!airborne(p))&&!p.recoil&&!p.hitHold&&p.id!==r.last&&!this.isBlockedHitter(p));
   const chosen=available.sort((a,b)=>dist(a,target)-dist(b,target))[0];
   const read=team===0?this.readCursor(chosen,n):null;
   for(const p of this.duos){
    if(p===this.controlled||p.hitHold||p.recoil)continue;
    const sign=side(p.team);
    const speed=p.team?({'Fácil':3.45,'Normal':4.35,'Difícil':5.1}[this.difficulty]??4.35):5.15;
-   if(p===read?.defender){
-    move(p,read.target,dt,speed*.68);
+   // The blocker must land before starting a chase, even after the attack crosses.
+   if(airborne(p)&&p.actionPose==='block')continue;
+   if(p===coverage?.blocker){
+    const net=coverage.net;
+    move(p,net,dt,speed);
+    if(n===3&&target.time<.34&&Math.abs(p.x)<1.13&&Math.abs(p.z-net.z)<.85&&!airborne(p)){
+     this.jump(p);
+     if(p.attackJump){p.actionPose='block';p.actionTime=1.1}
+    }
+   }else if(p===coverage?.defender){
+    const aim=read?.target;
+    const depth=aim?clamp(aim.x,4.2,8.6):6.3;
+    move(p,{x:sign*depth,z:aim?.z??-coverage.net.z*.35},dt,speed*(aim ? .68 : 1));
    }else if(p===chosen){
     move(p,target,dt,speed);
     if(n===3&&this.drill!=='set'&&target.time<.52&&dist(p,target)<1.85&&!p.y&&!p.vy)this.jump(p);
    }else if(p.team===team&&n===2){
     move(p,{x:sign*3.6,z:p.z},dt,speed);
    }else{
-    const block=!this.drill&&p.team!==team&&p.index===0&&n===3&&this.setTarget&&Math.abs(this.setTarget.x)<2.8;
-    move(p,block?{x:sign*1.04,z:this.setTarget.z}:{x:sign*(p.index?6:4.1),z:(p.index?1:-1)*2.25},dt,speed);
-    if(block&&target.time<.34&&!p.y&&!p.vy){
-     this.jump(p);p.actionPose='block';p.actionTime=.7;
-    }
+    move(p,{x:sign*(p.index?6:4.1),z:(p.index?1:-1)*2.25},dt,speed);
    }
   }
   if(['set','second'].includes(this.drill)&&team===0&&n===3){
@@ -250,7 +276,7 @@ export class BeachGame extends Game{
    return;
   }
   if(!chosen||chosen===this.controlled||this.hitLock>0||b.vy>=0||dist(chosen,b)>.98||b.y<.38)return;
-  if(n===1&&team===0&&dist(this.controlled,b)<.85)return;
+  if(n===1&&team===0&&!airborne(this.controlled)&&dist(this.controlled,b)<.85)return;
   if(n<3){
    if(b.y<=(n===2?2.12:1.86))this.contact(chosen,target,.45,true,null,2);
   }else if(b.y<=3.6&&this.canReachBall(chosen)){
