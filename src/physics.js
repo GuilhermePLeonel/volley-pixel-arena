@@ -1,3 +1,4 @@
+export const BALL_RADIUS=.264;
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const MAX_SPIKE_SPEED=20;

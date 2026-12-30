@@ -1,147 +1,101 @@
 import * as THREE from 'three';
 
-const steps=30;
-const cap=4;
-const sides=16;
-const rows=steps+1+cap*2;
-const fadeDuration=.20;
-const colors={
- blue:[0x1462ff,0x5df3ff],
- gold:[0xff7315,0xffe756],
-};
+const capacity=64,lifetime=.34;
+const colors={white:0xffffff,blue:0x219bff,gold:0xffd520};
 
 export class PowerEffects {
  constructor(scene,ballRadius){
-  this.ballRadius=ballRadius;
-  this.positions=new THREE.BufferAttribute(new Float32Array(rows*sides*3),3);
-  this.normals=new THREE.BufferAttribute(new Float32Array(rows*sides*3),3);
-  const progression=new THREE.BufferAttribute(new Float32Array(rows*sides),1);
-  for(const attribute of [this.positions,this.normals])attribute.setUsage(THREE.DynamicDrawUsage);
+  this.radius=ballRadius;
+  this.points=[];
+  this.tangent=new THREE.Vector3();
+  this.eye=new THREE.Vector3();
+  this.side=new THREE.Vector3();
   const geometry=new THREE.BufferGeometry();
+  this.positions=new THREE.BufferAttribute(new Float32Array(capacity*6),3).setUsage(THREE.DynamicDrawUsage);
+  this.uv=new THREE.BufferAttribute(new Float32Array(capacity*4),2).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('position',this.positions);
-  geometry.setAttribute('normal',this.normals);
-  geometry.setAttribute('progression',progression);
+  geometry.setAttribute('uv',this.uv);
   const indices=[];
-  for(let row=0;row<rows;row++){
-   for(let side=0;side<sides;side++){
-    const index=row*sides+side,nextSide=row*sides+(side+1)%sides;
-    progression.setX(index,THREE.MathUtils.clamp((row-cap)/steps,0,1));
-    if(row<rows-1)indices.push(index,nextSide,index+sides,nextSide,nextSide+sides,index+sides);
-   }
-  }
+  for(let i=0;i<2*(capacity-1);i+=2)indices.push(i,i+1,i+2,i+2,i+1,i+3);
   geometry.setIndex(indices);
   const material=new THREE.ShaderMaterial({
-   transparent:true,depthWrite:false,
-   uniforms:{
-    shade:{value:new THREE.Color()},light:{value:new THREE.Color()},fade:{value:1},halo:{value:0},
-   },
+   transparent:true,depthWrite:false,side:THREE.DoubleSide,
+   uniforms:{tint:{value:new THREE.Color()}},
    vertexShader:`
-    attribute float progression;
-    uniform float halo;
-    varying float trailProgress;
-    varying vec3 trailNormal,eyePosition;
-    void main(){
-     trailProgress=progression;
-     trailNormal=normalize(normalMatrix*normal);
-     vec4 pos=modelViewMatrix*vec4(position+normal*halo*.065,1.0);
-     eyePosition=-pos.xyz;
-     gl_Position=projectionMatrix*pos;
-    }
+    varying vec2 v;
+    void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
    `,
    fragmentShader:`
-    uniform vec3 shade,light;
-    uniform float fade,halo;
-    varying float trailProgress;
-    varying vec3 trailNormal,eyePosition;
+    varying vec2 v;
+    uniform vec3 tint;
     void main(){
-     float facing=max(0.0,dot(normalize(trailNormal),normalize(eyePosition)));
-     float softEdge=smoothstep(.025,.58,facing);
-     float freshness=mix(.64,1.0,pow(trailProgress,.68));
-     float core=smoothstep(.80,.99,facing);
-     vec3 color=mix(mix(shade,light,.18+softEdge*.61),vec3(.91,1.0,.97),core*.60);
-     float glow=smoothstep(.0,.84,facing);
-     if(halo>0.0)color=mix(shade,light,.53);
-     float alpha=mix(.88*softEdge,.31*glow,halo)*freshness*fade;
-     gl_FragColor=vec4(color,alpha);
+     float edge=abs(v.x);
+     float alpha=(1.-smoothstep(.76,1.,edge))*pow(v.y,.65)*.9;
+     gl_FragColor=vec4(mix(tint,vec3(1.),.22*(1.-edge)),alpha);
      #include <colorspace_fragment>
     }
    `,
   });
+  material.forceSinglePass=true;
   this.trail=new THREE.Mesh(geometry,material);
-  const glow=material.clone();
-  Object.assign(glow.uniforms,material.uniforms,{halo:{value:1}});
-  glow.blending=THREE.AdditiveBlending;
-  this.halo=new THREE.Mesh(geometry,glow);
-  this.halo.frustumCulled=false;
-  this.halo.visible=false;
-  this.halo.renderOrder=this.trail.renderOrder+1;
   this.trail.frustumCulled=false;
   this.trail.visible=false;
-  scene.add(this.trail,this.halo);
-  this.from=new THREE.Vector3();
-  this.to=new THREE.Vector3();
-  this.direction=new THREE.Vector3();
-  this.lateral=new THREE.Vector3();
-  this.binormal=new THREE.Vector3();
-  this.normal=new THREE.Vector3();
-  this.row=new THREE.Vector3();
-  this.trailColor=null;
-  this.shot=null;
-  this.fade=0;
+  this.rim=new THREE.Mesh(new THREE.SphereGeometry(ballRadius*1.065,32,20),
+   new THREE.MeshBasicMaterial({side:THREE.BackSide,transparent:true,opacity:.91,depthWrite:false}));
+  this.rim.visible=false;
+  scene.add(this.trail,this.rim);
  }
 
- update({ball,flight,clock},dt){
-  if(!flight)this.shot=null;
-  if(flight?.comet&&this.shot!==flight){
-   this.shot=flight;
-   this.fade=fadeDuration;
+ update(game,camera,root){
+  const {ball,clock,flight}=game,points=this.points;
+  const visible=ball.live||!!game.groundBounce;
+  this.rim.visible=visible;
+  this.trail.visible=false;
+  if(!visible||this.ball!==ball||clock<this.lastClock){
+   points.length=0;
+   this.ball=ball;
+   if(!visible)return;
   }
-  const shot=this.shot;
-  if(!shot){this.trail.visible=this.halo.visible=false;return;}
+  this.lastClock=clock;
+  const tint=ball.comet?(flight?.special?colors.blue:colors.gold):colors.white;
+  this.rim.material.color.setHex(tint);
+  this.trail.material.uniforms.tint.value.setHex(tint);
+  this.rim.position.copy(root.position);
+  this.rim.scale.copy(root.scale);
+  this.rim.quaternion.copy(root.quaternion);
 
-  this.from.copy(shot.origin);
-  this.to.copy(shot.end??ball);
-  const distance=this.from.distanceTo(this.to);
-  if(shot.end)this.fade=Math.max(0,this.fade-dt);
-  this.trail.visible=this.halo.visible=distance>.025&&this.fade>0;
-  if(!this.trail.visible)return;
-  const {uniforms}=this.trail.material;
-  uniforms.fade.value=this.fade/fadeDuration;
-  const palette=shot.special?'blue':'gold';
-  if(this.trailColor!==palette){
-   this.trailColor=palette;
-   const [shade,light]=colors[palette];
-   uniforms.shade.value.setHex(shade);
-   uniforms.light.value.setHex(light);
+  // Sample real world positions, including tosses, deflections and bounces.
+  while(points.length&&clock-points[0].time>lifetime)points.shift();
+  const last=points.at(-1);
+  if(last&&last.distanceToSquared(root.position)>16)points.length=0;
+  if(!points.length||last.distanceToSquared(root.position)>.00001){
+   if(points.length===capacity)points.shift();
+   const point=root.position.clone();
+   point.time=clock;
+   points.push(point);
   }
-
-  const time=Math.max(0,(shot.end?.time??clock)-shot.started);
-  const arc=.5*shot.gravity*time*time;
-  for(let row=0;row<rows;row++){
-   const axial=(row-cap)/steps;
-   const fraction=THREE.MathUtils.clamp(axial,0,1);
-   const angle=THREE.MathUtils.clamp((axial-fraction)*steps/cap,-1,1)*Math.PI/2;
-   this.row.copy(this.from).lerp(this.to,fraction);
-   this.row.y+=arc*fraction*(1-fraction);
-   this.direction.subVectors(this.to,this.from);
-   this.direction.y+=arc*(1-2*fraction);
-   this.direction.normalize();
-   this.lateral.set(-this.direction.z,0,this.direction.x);
-   if(this.lateral.lengthSq()<.00001)this.lateral.set(1,0,0);
-   this.lateral.normalize();
-   this.binormal.crossVectors(this.direction,this.lateral).normalize();
-   for(let side=0;side<sides;side++){
-    const radial=2*Math.PI*side/sides;
-    this.normal.copy(this.lateral).multiplyScalar(Math.cos(radial))
-     .addScaledVector(this.binormal,Math.sin(radial)).multiplyScalar(Math.cos(angle))
-     .addScaledVector(this.direction,Math.sin(angle));
-    const index=row*sides+side;
-    this.positions.setXYZ(index,this.row.x+this.normal.x*this.ballRadius,
-     this.row.y+this.normal.y*this.ballRadius,this.row.z+this.normal.z*this.ballRadius);
-    this.normals.setXYZ(index,this.normal.x,this.normal.y,this.normal.z);
+  const end=points.length-1;
+  if(end<1)return;
+  points[end].distance=0;
+  for(let i=end-1;i>=0;i--)points[i].distance=points[i+1].distance+points[i].distanceTo(points[i+1]);
+  const length=points[0].distance;
+  if(length<.025)return;
+  // Face the ribbon toward the camera so its width matches the projected sphere.
+  for(let i=0;i<=end;i++){
+   const point=points[i];
+   this.tangent.subVectors(points[Math.min(i+1,end)],points[Math.max(0,i-1)]);
+   this.eye.subVectors(camera.position,point);
+   this.side.crossVectors(this.tangent,this.eye).normalize();
+   const t=1-point.distance/length;
+   const width=this.radius*(1-(1-t)**1.75);
+   for(let j=0;j<2;j++){
+    const offset=width*(j?1:-1);
+    this.positions.setXYZ(i*2+j,point.x+this.side.x*offset,point.y+this.side.y*offset,point.z+this.side.z*offset);
+    this.uv.setXY(i*2+j,j?1:-1,t*Math.min(1,length/.45));
    }
   }
-  this.positions.needsUpdate=true;
-  this.normals.needsUpdate=true;
+  this.positions.needsUpdate=this.uv.needsUpdate=true;
+  this.trail.geometry.setDrawRange(0,end*6);
+  this.trail.visible=true;
  }
 }

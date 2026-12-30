@@ -1,4 +1,4 @@
-import {BALL_GRAVITY,clamp,clampPlayerX,dist,floorContactTime,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED,PLAYER_JUMP_SPEED as playerJumpSpeed,PLAYER_JUMP_GRAVITY as jumpGravity} from './physics.js';
+import {BALL_RADIUS,BALL_GRAVITY,clamp,clampPlayerX,dist,floorContactTime,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED,PLAYER_JUMP_SPEED as playerJumpSpeed,PLAYER_JUMP_GRAVITY as jumpGravity} from './physics.js';
 import {Rules} from './rules.js';
 import {makePlayers,updateAI,chooseAIAttackTarget} from './ai.js';
 import {attackOption,isFront,legalReception,officialZone,orient,receptionFormation,rotations,serverIndex,servingFormation,settingZone} from './tactics.js';
@@ -7,7 +7,7 @@ import {assignAthletes,athleteById,drawRivalRoster} from './roster.js';
 import {matchTeams} from './teams.js';
 import {jumpLandingProgress} from './jump-animation.js';
 
-const groundHeight=.24;
+const groundHeight=BALL_RADIUS;
 const powerWindowHalf=.23;
 const desktopSpeed=5.2;
 const runUpDuration=.15;
@@ -63,6 +63,7 @@ export class Game{
   }
  }
  serve(){
+  this.netImpact=null;
   this.setTarget=null;this.serveFlight=false;this.flight=null;this.firstAttackTeam=null;
   this.serveToss=false;
   this.groundBounce=null;
@@ -723,6 +724,8 @@ export class Game{
     this.notify('net');this.point(1-side,'Bola fora das antenas');return;
    }
    if(crossY<netHeight){
+    this.netImpact={time:this.clock-dt+cross,z:crossZ,y:clamp(crossY,1.55,netHeight),
+     force:Math.sign(vx)*clamp(Math.abs(vx)*.045,.35,1.1)};
     this.finishComet(0,crossY,crossZ,this.clock-dt+cross);
     this.notify('net');
     if(this.serveFlight||this.rules.side===side&&this.rules.touches>=3){

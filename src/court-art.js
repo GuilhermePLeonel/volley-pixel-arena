@@ -1,3 +1,4 @@
+import {BALL_RADIUS} from './physics.js';
 import * as THREE from 'three';
 
 function texture(canvas){
@@ -8,41 +9,36 @@ function texture(canvas){
 
 export function makeBall(){
  const canvas=document.createElement('canvas');
- canvas.width=384;canvas.height=192;
- const ctx=canvas.getContext('2d');
- ctx.fillStyle='#fff12e';
- ctx.fillRect(0,0,384,192);
- for(let column=-1;column<=3;column++){
-  ctx.save();
-  ctx.translate(column*128,0);
-  ctx.beginPath();
-  ctx.moveTo(-10,8);
-  ctx.bezierCurveTo(24,3,27,29,52,58);
-  ctx.bezierCurveTo(76,85,125,107,137,132);
-  ctx.bezierCurveTo(102,119,59,107,32,86);
-  ctx.bezierCurveTo(8,67,9,28,-10,18);
-  ctx.closePath();
-  ctx.fillStyle='#245fcc';
-  ctx.fill();
-  ctx.lineWidth=2;
-  ctx.strokeStyle='#193477';
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(137,184);
-  ctx.bezierCurveTo(112,186,103,174,77,147);
-  ctx.bezierCurveTo(55,124,21,109,-8,101);
-  ctx.bezierCurveTo(32,111,74,112,100,142);
-  ctx.bezierCurveTo(126,172,141,167,137,184);
-  ctx.closePath();
-  ctx.fillStyle='#245fcc';
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
+ // Six curved petals, each framed by two yellow panels on the sphere.
+ const w=768,h=384;
+ canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(w,h);
+ for(let y=0;y<h;y++){
+  const lat=Math.PI*(y+.5)/h,ny=Math.cos(lat),r=Math.sin(lat);
+  for(let x=0;x<w;x++){
+   const lon=2*Math.PI*(x+.5)/w,nx=r*Math.cos(lon),nz=r*Math.sin(lon);
+   const m=Math.max(Math.abs(nx),Math.abs(ny),Math.abs(nz));
+   let u,v;
+   if(m===Math.abs(nx)){u=ny;v=nz*Math.sign(nx)}
+   else if(m===Math.abs(ny)){u=nz;v=nx*Math.sign(ny)}
+   else{u=nx;v=ny*Math.sign(nz)}
+   u/=m;v/=m;
+   const width=.39*Math.sqrt(1-v*v);
+   const edge=Math.abs(u-.51*v+.19*(1-v*v))-width;
+   const seam=Math.abs(edge)<.013||Math.max(Math.abs(u),Math.abs(v))>.989;
+   const color=edge<0?0x1d03c7:0xffdd00;
+   const i=4*(y*w+x),light=seam?.68:1;
+   pixels.data[i]=(color>>16)*light;
+   pixels.data[i+1]=((color>>8)&255)*light;
+   pixels.data[i+2]=(color&255)*light;
+   pixels.data[i+3]=255;
+  }
  }
+ ctx.putImageData(pixels,0,0);
  const map=new THREE.CanvasTexture(canvas);
  map.colorSpace=THREE.SRGBColorSpace;
  map.anisotropy=2;
- return new THREE.Mesh(new THREE.SphereGeometry(.24,24,16),
+ return new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS,32,24),
   new THREE.MeshStandardMaterial({map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.19,roughness:.64}));
 }
 

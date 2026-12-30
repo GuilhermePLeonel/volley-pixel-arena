@@ -1,3 +1,4 @@
+import {CourtNet} from './net.js';
 import {PowerEffects} from './power-effects.js';
 import {PlayerAura} from './player-aura.js';
 import {PlayerModel} from './player-model.js';
@@ -259,12 +260,7 @@ export class View{
   for(const z of [-4.5,4.5]){
    for(let i=0;i<8;i++)this.box(0,2.625+i*.125,z,.075,.125,.075,i%2?0xf9f5ea:0xe53935);
   }
-  const net=new THREE.Mesh(new THREE.PlaneGeometry(9.8,1,20,5),
-   new THREE.MeshBasicMaterial({color:0xd7e8e2,wireframe:true,transparent:true,opacity:.35,side:THREE.DoubleSide}));
-  net.rotation.y=Math.PI/2;
-  net.position.set(0,2.07,0);
-  this.scene.add(net);
-  this.box(0,2.57,0,.08,.08,10,0xf9f2df);
+  this.net=new CourtNet(this.scene);
   for(let i=0;i<4;i++){
    this.box(0,.3+i*.45,-8.5-i*.55,27,.45,.8,0x292929);
    this.box(0,.3+i*.45,8.5+i*.55,27,.45,.8,0x292929);
@@ -365,7 +361,8 @@ export class View{
   this.tacticalOverlay.update(game);
   this.updateWarmupArt(game,warmup,dt);
   this.updateCoachSpeech(game,warmup!==null);
-  this.powerEffects.update(game,dt);
+  this.net.update(game);
+  this.powerEffects.update(game,this.camera,this.ballModel.root);
   this.renderer.render(this.scene,this.camera);
  }
  updateShotPreview(game){

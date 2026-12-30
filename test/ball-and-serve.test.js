@@ -1,3 +1,4 @@
+import {BALL_RADIUS} from '../src/physics.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/game.js';
@@ -42,22 +43,22 @@ test('o ponto final é marcado uma vez e a bola termina três quiques decrescent
  assert.equal(g.rules.over,true);
  assert.deepEqual(g.rules.sets,[0,1]);
  assert.equal(g.ball.live,false);
- assert.equal(g.ball.y,.24);
+ assert.equal(g.ball.y,BALL_RADIUS);
  assert.equal(g.ball.impact.ground,true);
  assert.equal(g.ball.impact.y,1);
  const firstImpact=g.ball.impact.time;
 
  const peaks=[];
- let peak=.24;
+ let peak=BALL_RADIUS;
  for(let i=0;i<120;i++){
   g.update(frame);
-  if(g.ball.y>.24)peak=Math.max(peak,g.ball.y);
-  else if(peak>.24){peaks.push(peak);peak=.24;}
+  if(g.ball.y>BALL_RADIUS)peak=Math.max(peak,g.ball.y);
+  else if(peak>BALL_RADIUS){peaks.push(peak);peak=BALL_RADIUS;}
  }
  assert.equal(peaks.length,3);
  assert.ok(g.ball.impact.time>firstImpact);
  assert.ok(peaks[0]>peaks[1]&&peaks[1]>peaks[2]);
- assert.equal(g.ball.y,.24);
+ assert.equal(g.ball.y,BALL_RADIUS);
  assert.equal(g.ball.spin,0);
  assert.equal(events.filter(event=>event==='point').length,1);
  const position=[g.ball.x,g.ball.z];
