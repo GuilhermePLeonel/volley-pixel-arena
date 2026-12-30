@@ -340,15 +340,16 @@ export class View{
  updateBallModel(game){
   const {ball}=game;
   const holding=game.beach&&!game.drill&&!game.rallyEnded&&!ball.live;
-  const visible=holding||ball.live||Boolean(game.groundBounce);
+  const visible=holding||!!game.botServe||ball.live||Boolean(game.groundBounce);
   this.ball.visible=this.ballShadow.visible=visible;
   if(!visible)return;
   this.ballModel.update(ball,game.clock);
   const position=this.ballModel.root.position;
-  if(holding){
+  if(holding||game.botServe){
    const server=game.servingPlayer();
    this.playerMeshes[server.id].model.hands[0].getWorldPosition(position);
    position.y+=.32;
+   if(game.botServe)position.lerp(ball,Math.min(1,game.botServe.toss*5));
   }
   this.ballShadow.position.set(position.x,.1,position.z);
   this.ballShadow.scale.setScalar(Math.max(.35,1-ball.y*.08));

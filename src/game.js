@@ -62,6 +62,7 @@ export class Game{
   }
  }
  serve(){
+  this.botServe=null;
   this.netImpact=null;
   this.setTarget=null;this.serveFlight=false;this.flight=null;this.firstAttackTeam=null;
   this.serveToss=false;
@@ -196,12 +197,13 @@ export class Game{
  doServe(manual=null,botTarget=null){
   const team=this.rules.server,receiving=1-team,server=this.servingPlayer(),b=this.ball;
   const tossed=Boolean(manual&&this.serveToss);
+  this.botServe=null;
   b.live=true;
   const takeoff=manual?.jumping?{x:server.takeoffX,z:server.takeoffZ}:server;
   const steppedOutside=tossed&&(Math.abs(takeoff.x)<=this.halfLength||Math.abs(takeoff.z)>this.halfWidth);
   const fault=steppedOutside?{winner:receiving,reason:'Pise atrás da linha e dentro da zona de saque'}:this.serveFault(server,team);
   if(fault){this.point(fault.winner,fault.reason);return;}
-  if(!tossed)Object.assign(b,{x:server.x,z:server.z,y:1.8+(manual?server.y:0)});
+  if(!tossed)Object.assign(b,{x:server.x,z:server.z,y:1.8+server.y});
   Object.assign(b,{pendingFault:null,comet:manual?.strong??false,targetTeam:receiving});
   server.action='serve';server.actionPose='serve';server.actionTime=.55;
   this.awaitUserServe=false;this.serveToss=false;this.serveFlight=true;this.firstAttackTeam=receiving;this.hitLock=.25;
@@ -210,7 +212,7 @@ export class Game{
   if(manual)shot=this.planServeShot(manual.target,manual.power,{...manual,limitAim:true});
   else{
    const target=botTarget??orient(team,5.8+Math.random()*2.05,(Math.random()-.5)*7.15);
-   shot=this.planServeShot(target,.38);
+   shot=this.planServeShot(target,server.y>0 ? .65 : .38,{jumping:server.y>0});
   }
   this.trackFlight('serve',server,shot.destination);
   this.flight.special=manual?.special??false;
@@ -654,6 +656,7 @@ export class Game{
    }
    if(this.training)this.moveControlled(dt);
    this.timer-=dt;
+   if(!this.training&&!this.drill&&!this.rallyEnded&&!this.rules.over&&this.timer<=.85)this.prepareBotServe();
    if(this.timer<=0&&!this.rules.over){
     this.resumePlay();
    }
@@ -664,6 +667,21 @@ export class Game{
   else this.autoContact();
   this.updateBots(dt);
   if(ball.live&&!hold&&!this.ballHold)this.updateBall(dt);
+ }
+ prepareBotServe(){
+  const server=this.servingPlayer();
+  const prep=this.botServe??={jump:server.role!=='Líbero'&&Math.random()<.5};
+  if(prep.jump&&this.timer<=.53&&!prep.started){
+   this.jump(server);
+   prep.started=true;
+  }
+  server.action=prep.jump?'jump-serve':'standing-serve';
+  server.actionPose='windup';
+  server.actionTime=Math.max(0,this.timer);
+  const t=clamp(1-this.timer/.62,0,1);
+  prep.toss=t;
+  const rise=prep.jump?playerJumpSpeed**2/(2*jumpGravity):0;
+  Object.assign(this.ball,{x:server.x,z:server.z,y:1+t*(.8+rise)+(prep.jump?8:4.6)*t*(1-t)});
  }
  resumePlay(){
   if(this.rallyEnded)this.serve();

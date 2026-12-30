@@ -229,3 +229,21 @@ test('dois acionamentos de salto lançam a bola e permitem um saque especial em 
  step(80);
  assert.equal(impacts[0].special,true);
 });
+
+test('bot lança a bola antes de sacar parado ou no salto',t=>{
+ const random=t.mock.method(Math,'random',()=>.8);
+ for(const jump of [false,true]){
+  const g=makeGame('Ponteiro',()=>{});
+  g.rules.server=1;g.serve();
+  const server=g.servingPlayer();
+  random.mock.mockImplementation(()=>jump ? .2 : .8);
+  for(let i=0;i<76;i++)g.update(frame);
+  assert.equal(server.actionPose,'windup');
+  assert.ok(g.ball.y>1.8&&!g.ball.live);
+  assert.equal(server.y>0,jump);
+  for(let i=0;i<15;i++)g.update(frame);
+  assert.equal(g.flight.kind,'serve');
+  assert.equal(g.flight.origin.y>2,jump);
+  assert.equal(g.botServe,null);
+ }
+});

@@ -76,6 +76,8 @@ const recoil=pose([.49,-.68,.27],[-.66,.03,-.07],[.66,.21,.09]);
 const jumpMotion=[[0,plant],[.18,rise],[.49,load],[.66,load],[.86,ready],[1,land],[1.15,ready]];
 const swingMotion=[[0,load],[.19,strike],[.48,fold],[.86,land],[1,ready]];
 const spikeMotion=[[0,strike],[.23,fold],[.73,land],[1,ready]];
+const windupMotion=[[0,serveHold],[.18,toss],[.38,plant],[.59,rise],[.85,load],[1,strike]];
+const standingMotion=[[0,serveHold],[.24,toss],[.7,load],[.86,load],[1,strike]];
 const serveMotion=[[0,strike],[.24,fold],[.68,serveHold],[1,ready]];
 const passMotion=[[0,dig],[.24,digLift],[.58,dig],[1,ready]];
 const setMotion=[[0,setReady],[.24,setRelease],[.57,setReady],[1,ready]];
@@ -204,7 +206,7 @@ export class PlayerModel {
   else if(p.action==='run'&&!action&&!airborne&&p.jumpProgress==null)facing=p.facing;
   if(p.recoil)facing=p.recoil.facing;
   const turn=Math.PI/2-facing-this.root.rotation.y;
-  this.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(frozenHit?1:1-Math.exp(-dt*15));
+  this.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(frozenHit?1:1-Math.exp(-dt*(p.action==='run'?22:15)));
 
   const t=unit(1-p.actionTime/.55),target=this.target;
   if(p.recoil)sample(recoilMotion,p.recoil.progress+p.recoil.groundTime,target);
@@ -218,6 +220,7 @@ export class PlayerModel {
   }
   else if(action==='swing')sample(swingMotion,t,target);
   else if(attacking)sample(spikeMotion,t,target);
+  else if(action==='windup')sample(p.action==='jump-serve'?windupMotion:standingMotion,unit(1-p.actionTime/.85),target);
   else if(serving)sample(serveMotion,t,target);
   else if(action==='pass')sample(passMotion,t,target);
   else if(action==='set')sample(p.action==='Lançamento'?tossMotion:setMotion,p.action==='Lançamento'?unit(1-p.actionTime/.35):t,target);
@@ -239,13 +242,13 @@ export class PlayerModel {
   else if(p.action==='run'){
    const stride=Math.sin(p.anim*3.7);
    target.set(ready);
-   target[0]+=.05*Math.abs(stride);
-   target[1]=.27;
-   target[2]=.19*stride;
-   target[4]=-.10+.26*stride;target[5]=.10-.58*stride;
-   target[7]=-.10-.26*stride;target[8]=.10+.58*stride;
-   target[10]=.105+.34*Math.max(0,stride);target[11]=.57*stride;
-   target[13]=.105+.34*Math.max(0,-stride);target[14]=-.57*stride;
+   target[0]+=.095*Math.abs(stride);
+   target[1]=.42;
+   target[2]=.32*stride;
+   target[4]=-.10+.39*stride;target[5]=.10-.79*stride;
+   target[7]=-.10-.39*stride;target[8]=.10+.79*stride;
+   target[10]=.105+.48*Math.max(0,stride);target[11]=.77*stride;
+   target[13]=.105+.48*Math.max(0,-stride);target[14]=-.77*stride;
   }else{
    target.set(ready);
    target[0]+=.019*Math.sin(time*4+p.id);
