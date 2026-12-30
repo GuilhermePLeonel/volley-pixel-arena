@@ -114,6 +114,16 @@ export class View{
   this.aim.rotation.x=-Math.PI/2;
   this.aim.position.y=.035;
   this.scene.add(this.aim);
+  this.rivalAim=new THREE.Group();
+  const red=new THREE.MeshBasicMaterial({color:0xef163c,side:THREE.DoubleSide});
+  const white=new THREE.MeshBasicMaterial({color:0xfff6e5,side:THREE.DoubleSide});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.39,.51,40),red);
+  const rim=new THREE.Mesh(new THREE.RingGeometry(.51,.56,40),white);
+  const dot=new THREE.Mesh(new THREE.CircleGeometry(.105,16),red);
+  this.rivalAim.add(ring,rim,dot);
+  this.rivalAim.rotation.x=-Math.PI/2;
+  this.rivalAim.visible=false;
+  this.scene.add(this.rivalAim);
   const previewGeometry=new THREE.BufferGeometry();
   previewGeometry.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((previewSegments+1)*3),3));
   previewGeometry.setDrawRange(0,0);
@@ -406,6 +416,11 @@ export class View{
    marker.material.opacity=controlled?1:.64;
   }
   this.updateBallModel(game);
+  this.rivalAim.visible=!!game.rivalAim;
+  if(game.rivalAim){
+   this.rivalAim.position.set(game.rivalAim.x,.115,game.rivalAim.z);
+   this.rivalAim.scale.setScalar(1+.085*Math.sin(game.clock*11));
+  }
   const aim=game.displayAim();
   this.aim.position.set(aim.x,.1,aim.z);
   this.aim.material.color.set(game.aimValid(aim)?0xfff4e7:0xff7a70);

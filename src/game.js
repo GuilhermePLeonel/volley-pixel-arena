@@ -475,7 +475,7 @@ export class Game{
   const speed=Math.hypot(vx,vz);
   if(!speed)return;
   const dx=vx/speed,dz=vz/speed;
-  const edgeX=clampPlayerX(dx>0?Infinity:-Infinity,player.team,this.halfLength);
+  const edgeX=clampPlayerX(dx>0?Infinity:-Infinity,player.team,this.halfLength,this.runoff);
   const edgeZ=dz>0?5.6:-5.6;
   const distance=Math.max(0,Math.min(recoilDistance,dx?(edgeX-player.x)/dx:Infinity,dz?(edgeZ-player.z)/dz:Infinity));
   player.recoil={x:player.x,y:player.y,z:player.z,dx:dx*distance,dz:dz*distance,elapsed:0,progress:0,groundTime:0,facing:Math.atan2(-dz,-dx)};
@@ -500,7 +500,7 @@ export class Game{
   }
  }
  point(team,reason){
-  if(!this.ball.live)return;
+  if(!this.ball.live&&!(this.beach&&this.awaitUserServe))return;
   this.finishComet(this.ball.x,this.ball.y,this.ball.z);
   this.ball.live=false;this.ball.comet=false;this.awaitUserServe=false;this.serveToss=false;
   if(!this.groundBounce)this.ball.spin=0;
@@ -526,7 +526,7 @@ export class Game{
   const movement=this.movementIntent();
   const dx=movement?.x??Math.cos(p.facing),dz=movement?.z??Math.sin(p.facing);
   p.dive={x:p.x,z:p.z,dx,dz,elapsed:0,saved:false,
-   targetX:clampPlayerX(p.x+dx*diveDistance,p.team,this.halfLength),targetZ:clamp(p.z+dz*diveDistance,-5.6,5.6)};
+   targetX:clampPlayerX(p.x+dx*diveDistance,p.team,this.halfLength,this.runoff),targetZ:clamp(p.z+dz*diveDistance,-5.6,5.6)};
   Object.assign(p,{attackJump:false,jumpProgress:null,runUp:0,runningTakeoff:false,
    facing:Math.atan2(dz,dx),action:'Mergulho',actionPose:'dive',actionTime:.55});
   this.touchAiming=false;
@@ -678,13 +678,14 @@ export class Game{
    speed:keyboard?desktopSpeed:(3.4+1.8*strength)*strength*1.1,
   };
  }
+ get runoff(){return this.beach?this.halfLength/2:1.4}
  moveControlled(dt){
   const player=this.controlled;
   if(player&&!player.hitHold&&!player.recoil&&!player.dive&&!this.liberoOff){
    const movement=this.movementIntent();
    if(movement){
     const {x:mx,z:mz,speed}=movement;
-    const x=clampPlayerX(player.x+mx*speed*dt,player.team,this.halfLength);
+    const x=clampPlayerX(player.x+mx*speed*dt,player.team,this.halfLength,this.runoff);
     const z=clamp(player.z+mz*speed*dt,-5.6,5.6);
     const moved=Math.hypot(x-player.x,z-player.z);
     player.runUp=player.y===0&&player.vy===0&&moved>=desktopSpeed*.78*dt?player.runUp+dt:0;

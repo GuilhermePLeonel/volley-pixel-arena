@@ -113,8 +113,8 @@ test('dupla escolhida permanece no rodízio e não repete o atleta',()=>{
 
 test('na areia o sacador anda com a bola atrás da linha até lançar ou sacar',()=>{
  const g=create();
- g.keys={s:true};tick(g,30);
- assert.equal(g.controlled.x,-11.4);
+ g.keys={s:true};tick(g,60);
+ assert.equal(g.controlled.x,-15);
  assert.equal(g.planServeShot({x:10,z:0},.5,{limitAim:true}).destination.x,10);
  g.keys={d:true,w:true};tick(g,120);
  assert.ok(g.controlled.x<-10&&g.controlled.z>4.5&&g.controlled.z<5);
@@ -134,4 +134,54 @@ test('na areia o primeiro pulo lança e o segundo permite o saque viagem',()=>{
  g.keys.w=false;tick(g,15);
  assert.ok(g.userTouch());
  assert.ok(g.serveFlight);
+});
+
+test('prazo do saque inclui lançamento e respeita pausa e treino',()=>{
+ const g=create();
+ g.paused=true;tick(g,60);g.paused=false;
+ tick(g,599);assert.equal(g.rules.points[1],0);
+ tick(g,1);assert.equal(g.rules.points[1],1);
+ assert.equal(g.serveSeconds,null);
+ const toss=create();tick(toss,570);toss.special();tick(toss,30);
+ assert.equal(toss.rules.points[1],1);
+ const bot=create();bot.rules.server=1;bot.serve();
+ assert.equal(bot.serveSeconds,8);
+ bot.timer=12;tick(bot,480);
+ assert.ok(bot.serveFlight);
+ assert.equal(bot.serveSeconds,null);
+ assert.equal(create({beachDrill:'set'}).serveSeconds,null);
+});
+
+test('mira rival é definida no levantamento e acompanha o destino do ataque',()=>{
+ const g=create();
+ const {setter}=pass(g,1,0);
+ assert.ok(g.contact(setter,g.aim,.45,true,null,2));
+ assert.ok(g.rivalAim.x<0&&g.aimValid(g.rivalAim));
+ const target={...g.rivalAim};
+ tick(g,20);
+ assert.deepEqual(g.rivalAim,target);
+ tick(g,70);
+ assert.equal(g.flight.team,1);
+ assert.equal(g.flight.kind,'attack');
+ assert.deepEqual(g.rivalAim,g.flight.target);
+ g.point(0,'fim');assert.equal(g.rivalAim,null);
+});
+
+test('defensor lê com atraso e sorteia o erro apenas uma vez por jogada',t=>{
+ const g=create();
+ const {setter}=pass(g,0,1);
+ assert.ok(g.contact(setter,g.aim,.45,true,null,2));
+ const random=t.mock.method(Math,'random',()=>.29);
+ g.aim={x:8,z:3};
+ assert.equal(g.readCursor(g.controlled,3).target,undefined);
+ g.clock+=.2;
+ assert.ok(g.readCursor(g.controlled,3).target.z<0);
+ g.clock+=.2;
+ g.readCursor(g.controlled,3);
+ assert.equal(random.mock.callCount(),1);
+ g.trackFlight('set',setter,g.aim);
+ random.mock.mockImplementation(()=>.30);
+ g.readCursor(g.controlled,3);
+ g.clock+=.2;
+ assert.equal(g.readCursor(g.controlled,3).target.z,3);
 });

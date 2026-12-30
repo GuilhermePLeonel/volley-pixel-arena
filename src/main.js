@@ -73,7 +73,8 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
 <dialog id="beachHelp" aria-labelledby="beachHelpTitle">
  <h2 id="beachHelpTitle">JOGADAS DA DUPLA</h2>
  <dl>
- <dt>SAQUE</dt><dd>Ande atrás da linha de fundo. Bata para sacar parado ou use o pulo para lançar, pule de novo e bata no alto.</dd>
+ <dt>SAQUE</dt><dd>Você tem 10 s para sacar e pode recuar 5 m. Os bots têm até 8 s. Bata para sacar parado ou use o pulo para lançar, pule de novo e bata no alto.</dd>
+ <dt>DEFESA</dt><dd>A mira vermelha indica o alvo do ataque adversário. Antecipe o corte e entre na trajetória da bola.</dd>
  <dt>1 · RECEPÇÃO</dt><dd>Entre sob a bola para passar. Quem recebe vai atacar. Avance para a rede enquanto a dupla se prepara.</dd>
  <dt>2 · LEVANTAMENTO</dt><dd>Se a dupla recebeu, vá ao círculo branco. Basta ficar sob a bola. O alvo fica a meio caminho entre o parceiro e a rede, na mesma direção lateral. Ele não se move depois do toque.</dd>
  <dt>ATAQUE DE SEGUNDA</dt><dd>Passe perto da rede? Salte e bata antes do toque automático. Se errar, fique sob a bola para ainda levantar.</dd>
@@ -585,7 +586,7 @@ function updateHUD(){
  $('sets').textContent=rules.sets.join(' : ');
  $('serve').textContent='● SAQUE '+game.teams[rules.server].shortName.toUpperCase();
  $('touches').textContent=rules.touches+' / 3 TOQUES';
- $('rotation').textContent=game.beach?'2×2':'ROTAÇÃO '+rotations[rules.rotation[0]].name;
+ $('rotation').textContent=game.beach?(game.serveSeconds!=null?Math.ceil(game.serveSeconds)+' s':'2×2'):'ROTAÇÃO '+rotations[rules.rotation[0]].name;
  if(game.beach&&game.drill){
   $('scoreA').textContent=$('scoreB').textContent='–';
   $('serve').textContent=({'receive':'RECEBER E ATACAR','set':'LEVANTAR','second':'ATAQUE DE SEGUNDA'})[game.drill];
