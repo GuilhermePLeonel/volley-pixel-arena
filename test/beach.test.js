@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game} from '../src/game.js';
+import {BeachGame} from '../src/beach.js';
+import {TrainingGame} from '../src/training.js';
+
+const opts={quick:true,difficulty:'Normal',role:'Ponteiro',athlete:'leonel'};
+const create=(overrides={})=>new BeachGame({...opts,...overrides},()=>{});
+function tick(g,n){for(let i=0;i<n;i++)g.update(1/60)}
+function pass(g,team,receiver){
+ const setter=g.players[team*6+receiver],mate=g.players[team*6+1-receiver];
+ g.awaitUserServe=false;
+ g.hitLock=0;
+ Object.assign(g.rules,{last:mate.id,side:team,touches:1});
+ Object.assign(g.ball,{live:true,x:setter.x,z:setter.z,y:2,vy:-2,vx:0,vz:0,targetTeam:team});
+ g.trackFlight('pass',mate,{x:setter.x,z:setter.z,y:1.6});
+ return {setter,mate};
+}
+
+test('areia tem dois por lado, área de 16 × 8 e alternância de saque, inclusive com líbero',()=>{
+ const g=create({role:'Líbero',athlete:'gabe'});
+ assert.equal(g.controlled.athleteId,'gabe');
+ assert.ok(g.aimValid({x:8,z:-4}));
+ assert.ok(!g.aimValid({x:8.1,z:0}));
+ assert.ok(!g.aimValid({x:1,z:4.1}));
+ for(let i=0;i<6;i++){
+  g.rules.rotation[0]=i;g.serve();
+  assert.deepEqual(g.players.filter(p=>!p.inactive).map(p=>p.id),[0,1,6,7]);
+  assert.equal(g.servingPlayer().id,i%2);
+  assert.ok(g.servingPlayer().x<-8);
+ }
+ g.controlled.x=-1.15;
+ g.jump(g.controlled);
+ assert.ok(g.controlled.attackJump);
+});
+
+test('cada dupla levanta para a última posição do parceiro e congela o alvo no contato',()=>{
+ for(const team of [0,1])for(const receiver of [0,1]){
+  const g=create();
+  const {setter,mate}=pass(g,team,receiver);
+  Object.assign(mate,{x:team?5.6:-5.6,z:1.2});
+  assert.equal(g.contact(mate,{x:2,z:0},.5),false);
+  if(setter===g.controlled)assert.ok(g.autoContact());
+  else g.updateBots(0);
+  assert.equal(g.flight.kind,'set');
+  assert.equal(g.setTarget.playerId,mate.id);
+  assert.equal(g.setTarget.x,mate.x/2);
+  assert.equal(g.setTarget.z,mate.z);
+  const snapshot={...g.flight.target};
+  const vx=g.ball.vx,vz=g.ball.vz;
+  mate.x=team?1.1:-1.1;mate.z=-2;
+  tick(g,8);
+  assert.deepEqual(g.flight.target,snapshot);
+  assert.equal(g.ball.vx,vx);
+  assert.equal(g.ball.vz,vz);
+ }
+});
+
+test('ataque de segunda sobrepõe levantamento e erro no ar permite salvar o passe',()=>{
+ const g=create();
+ pass(g,0,0);
+ Object.assign(g.controlled,{y:1.9,vy:1,attackJump:true});
+ g.ball.y=3.8;
+ g.aim={x:7,z:0};
+ assert.ok(g.userTouch());
+ assert.equal(g.flight.kind,'attack');
+ assert.equal(g.rules.touches,2);
+ const h=create();
+ pass(h,0,0);
+ Object.assign(h.controlled,{y:1,vy:2,attackJump:true});
+ h.ball.z+=1.6;
+ assert.equal(h.userTouch(),false);
+ assert.equal(h.controlled.actionPose,'swing');
+ assert.equal(h.rules.touches,1);
+ h.ball.z=h.controlled.z;
+ assert.ok(h.autoContact());
+ assert.equal(h.flight.kind,'set');
+});
+
+test('golpe sem contato é visual em quadra, treino e praia',()=>{
+ for(const g of [new Game(opts,()=>{}),new TrainingGame(opts,()=>{}),create()]){
+  Object.assign(g.controlled,{y:1,vy:1});
+  g.awaitUserServe=false;
+  Object.assign(g.ball,{live:true,z:14});
+  const before={...g.ball};
+  assert.equal(g.userTouch(),false);
+  assert.equal(g.controlled.actionPose,'swing');
+  assert.deepEqual(g.ball,before);
+ }
+});
+
+test('treinos de areia repetem sem pontos ou troca de lado',()=>{
+ for(const beachDrill of ['set','receive','second']){
+  const g=create({beachDrill});
+  tick(g,80);
+  const first=g.flight;
+  assert.ok(g.ball.live);
+  tick(g,410);
+  assert.notEqual(g.flight,first);
+  assert.deepEqual(g.rules.points,[0,0]);
+  assert.equal(g.rules.server,0);
+ }
+});

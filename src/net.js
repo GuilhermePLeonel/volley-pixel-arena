@@ -48,7 +48,7 @@ export class CourtNet {
    const slack=1-z*z/25;
    let x=0;
    if(hit){
-    const distance=Math.hypot(z-hit.z,2.55-(1-v)-hit.y);
+    const distance=Math.hypot(z*this.mesh.scale.z-hit.z,2.55-(1-v)-hit.y);
     const t=age-distance*.052;
     if(t>0)x=hit.force*slack**.45*Math.sin(23*t)*Math.exp(-5*t-distance*1.2)*(.6+.4*Math.sin(Math.PI*v));
    }

@@ -74,6 +74,7 @@ const toss=pose([.73,-.14,-.40],[-.34,1.02,.43],[.54,.50,-.46]);
 const dive=pose([.32,1.16,0],[-.24,.20,.74],[.24,.20,.74],[-.26,.24,-.82],[.28,.29,-.72]);
 const recoil=pose([.49,-.68,.27],[-.66,.03,-.07],[.66,.21,.09]);
 const jumpMotion=[[0,plant],[.18,rise],[.49,load],[.66,load],[.86,ready],[1,land],[1.15,ready]];
+const swingMotion=[[0,load],[.19,strike],[.48,fold],[.86,land],[1,ready]];
 const spikeMotion=[[0,strike],[.23,fold],[.73,land],[1,ready]];
 const serveMotion=[[0,strike],[.24,fold],[.68,serveHold],[1,ready]];
 const passMotion=[[0,dig],[.24,digLift],[.58,dig],[1,ready]];
@@ -207,6 +208,7 @@ export class PlayerModel {
 
   const t=unit(1-p.actionTime/.55),target=this.target;
   if(p.recoil)sample(recoilMotion,p.recoil.progress+p.recoil.groundTime,target);
+  else if(action==='swing')sample(swingMotion,t,target);
   else if(attacking)sample(spikeMotion,t,target);
   else if(serving)sample(serveMotion,t,target);
   else if(action==='pass')sample(passMotion,t,target);

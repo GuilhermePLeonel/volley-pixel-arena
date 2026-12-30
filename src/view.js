@@ -1,3 +1,4 @@
+import {beachArt} from './beach-art.js';
 import {CourtNet} from './net.js';
 import {PowerEffects} from './power-effects.js';
 import {PlayerAura} from './player-aura.js';
@@ -84,9 +85,11 @@ export class View{
   light.shadow.mapSize.set(1024,1024);
   Object.assign(light.shadow.camera,{left:-16,right:16,top:16,bottom:-16});
   this.scene.add(light);
+  this.indoor=new THREE.Group();
+  this.scene.add(this.indoor);
   this.buildCourt();
   this.tacticalOverlay=new TacticalOverlay(this.scene);
-  this.stands=new Stands(this.scene,crest);
+  this.stands=new Stands(this.indoor,crest);
   this.fans=fans.image;
   this.uniforms=new Map();
   this.rivalCoachFrames=new Map();
@@ -94,7 +97,10 @@ export class View{
   this.xandao=xandao;
   this.coachCheer=coachCheer;
   this.coaches=[0,1].map(side=>this.makeCoach(side));
-  addRefereeStand(this.scene,(...args)=>this.box(...args));
+  addRefereeStand(this.indoor,(...args)=>this.indoorBox(...args));
+  this.passRing=new THREE.Mesh(new THREE.RingGeometry(.68,.75,48),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+  this.passRing.rotation.x=-Math.PI/2;
+  this.scene.add(this.passRing);
   this.playerMeshes=players.map(()=>this.makePlayer());
   this.ballModel=new BallModel();
   this.ball=this.ballModel.mesh;
@@ -150,6 +156,7 @@ export class View{
   if(this.coaches[side])this.coaches[side].reaction=side===1&&xandao?2.3:1.7;
  }
  resetMatchArt(game){
+  this.follow=null;this.cameraYaw=0;
   for(const coach of this.coaches)coach.reaction=0;
   for(const team of game.teams){
    if(!this.uniforms.has(team.id))this.uniforms.set(team.id,this.texture(crowdUniforms(this.fans,team,whiteFans)));
@@ -160,7 +167,7 @@ export class View{
  }
  updateCoaches(game,dt){
   this.coaches.forEach((coach,side)=>{
-   if(game.training){coach.sprite.visible=false;return;}
+   if(game.training||game.beach){coach.sprite.visible=false;return;}
    coach.reaction=Math.max(0,coach.reaction-dt);
    const cheering=coach.reaction>0;
    const texture=side===0?(game.xandao?this.xandao:cheering?this.coachCheer:this.coachIdle):
@@ -249,26 +256,40 @@ export class View{
   bubble.style.setProperty('--tail-offset',`${clamp(anchor.x-best.x,22,w-22)}px`);
  }
  box(x,y,z,w,h,d,color){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);m.receiveShadow=true;this.scene.add(m);return m}
+ indoorBox(...args){
+  const item=this.box(...args);
+  this.indoor.add(item);
+  return item;
+ }
  buildCourt(){
-  this.box(0,-.38,0,34,.6,25,0x1b1b1b);
-  this.courtBorder=this.box(0,-.03,0,23,.08,14,0x39342f);
-  this.courtFloor=[this.box(-4.5,.02,0,9,.08,9,0xe3a26e),this.box(4.5,.02,0,9,.08,9,0xdd9566)];
-  const line=(x,z,w,d)=>this.box(x,.075,z,w,.025,d,0xf6e8d0);
+  this.indoorBox(0,-.38,0,34,.6,25,0x1b1b1b);
+  this.courtBorder=this.indoorBox(0,-.03,0,23,.08,14,0x39342f);
+  this.courtFloor=[this.indoorBox(-4.5,.02,0,9,.08,9,0xe3a26e),this.indoorBox(4.5,.02,0,9,.08,9,0xdd9566)];
+  const line=(x,z,w,d)=>this.indoorBox(x,.075,z,w,.025,d,0xf6e8d0);
   line(0,-4.5,18,.07);line(0,4.5,18,.07);line(-9,0,.07,9);line(9,0,.07,9);
   line(-3,0,.055,9);line(3,0,.055,9);line(0,0,.08,9);
-  for(const z of [-5,5])this.box(0,1.35,z,.15,2.7,.15,0xc4d5d3);
+  for(const z of [-5,5])this.indoorBox(0,1.35,z,.15,2.7,.15,0xc4d5d3);
   for(const z of [-4.5,4.5]){
-   for(let i=0;i<8;i++)this.box(0,2.625+i*.125,z,.075,.125,.075,i%2?0xf9f5ea:0xe53935);
+   for(let i=0;i<8;i++)this.indoorBox(0,2.625+i*.125,z,.075,.125,.075,i%2?0xf9f5ea:0xe53935);
   }
   this.net=new CourtNet(this.scene);
   for(let i=0;i<4;i++){
-   this.box(0,.3+i*.45,-8.5-i*.55,27,.45,.8,0x292929);
-   this.box(0,.3+i*.45,8.5+i*.55,27,.45,.8,0x292929);
+   this.indoorBox(0,.3+i*.45,-8.5-i*.55,27,.45,.8,0x292929);
+   this.indoorBox(0,.3+i*.45,8.5+i*.55,27,.45,.8,0x292929);
   }
  }
  setVenue(id){
   if(this.venue===id)return;
   this.venue=id;
+  this.resize();
+  const beach=id==='beach';
+  this.indoor.visible=!beach;
+  this.net.mesh.scale.z=beach?8/9:1;
+  if(beach&&!this.shore){
+   this.shore=beachArt();
+   this.scene.add(this.shore);
+  }
+  if(this.shore)this.shore.visible=beach;
   if(this.venueArt){
    this.scene.remove(this.venueArt);
    this.venueArt.traverse(mesh=>{
@@ -281,7 +302,7 @@ export class View{
   const floors=look?.floor??[0xe3a26e,0xdd9566];
   this.courtFloor.forEach((mesh,i)=>mesh.material.color.setHex(floors[i]));
   this.courtBorder.material.color.setHex(look?.border??0x39342f);
-  this.scene.background.setHex(look?.background??0x101010);
+  this.scene.background.setHex(beach?0x80d5fa:look?.background??0x101010);
   if(look)this.venueArt=mountGym(this,look);
  }
  shadow(r){let m=new THREE.Mesh(new THREE.CircleGeometry(r,24),new THREE.MeshBasicMaterial({color:0x141110,transparent:true,opacity:.25,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.09;this.scene.add(m);return m}
@@ -297,7 +318,7 @@ export class View{
   return {model,shadow,marker,aura:new PlayerAura(this.scene)};
  }
  pointer(clientX,clientY){let rect=this.renderer.domElement.getBoundingClientRect();this.ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-((clientY-rect.top)/rect.height)*2+1),this.camera);let v=new THREE.Vector3();return this.ray.ray.intersectPlane(this.plane,v)?{x:v.x,z:v.z}:null}
- resize(){let w=this.host.clientWidth,h=this.host.clientHeight;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.fov=w/h<.8?55:38;this.camera.updateProjectionMatrix();this.camera.projectionMatrix.elements[0]*=1.16;this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert()}
+ resize(){let w=this.host.clientWidth,h=this.host.clientHeight;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.fov=this.venue==='beach'?(w/h<.8?67:48):w/h<.8?55:38;this.camera.updateProjectionMatrix();this.camera.projectionMatrix.elements[0]*=this.venue==='beach'?1:1.16;this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert()}
  updateBallModel(game){
   const {ball}=game;
   const visible=ball.live||Boolean(game.groundBounce);
@@ -307,15 +328,35 @@ export class View{
   this.ballShadow.position.set(ball.x,.1,ball.z);
   this.ballShadow.scale.setScalar(Math.max(.35,1-ball.y*.08));
  }
+ followBeach(game,dt){
+  const p=game.controlled;
+  const portrait=this.camera.aspect<.8;
+  const distance=portrait?Math.max(10.6,4.8/this.camera.aspect):8.8;
+  const follow=this.follow??={x:p.x,z:p.z,lift:0};
+  const blend=1-Math.exp(-dt*9);
+  follow.x+=(p.x-follow.x)*blend;
+  follow.z+=(p.z-follow.z)*blend;
+  const jump=p.attackJump?Math.min(1,p.y/3.15):0;
+  follow.lift+=(jump-follow.lift)*(1-Math.exp(-dt*12));
+  const height=(portrait?distance*.61:5.6)+follow.lift*3.9;
+  const yaw=Math.atan2(follow.z*.78,distance+3-follow.x);
+  const pitch=(portrait?.268:.32)+follow.lift*.16;
+  this.cameraYaw=yaw;
+  this.camera.position.set(follow.x-distance,height,follow.z);
+  this.camera.lookAt(follow.x-distance+Math.cos(yaw),height-Math.tan(pitch),follow.z-Math.sin(yaw));
+ }
  render(game,warmup=null,canPlay=false){
   const now=performance.now(),dt=Math.min((now-this.lastRender)/1000,.1);
   this.lastRender=now;
   this.updateCoaches(game,dt);
-  const desired=game.ball.live?THREE.MathUtils.clamp(game.ball.z*.045,-.22,.22):0;
-  this.cameraYaw+=(desired-this.cameraYaw)*(1-Math.exp(-dt*1.8));
-  const depth=27;
-  this.camera.position.set(-depth*Math.cos(this.cameraYaw),20,depth*Math.sin(this.cameraYaw));
-  this.camera.lookAt(0,0,0);
+  if(game.beach)this.followBeach(game,dt);
+  else{
+   const desired=game.ball.live?THREE.MathUtils.clamp(game.ball.z*.045,-.22,.22):0;
+   this.cameraYaw+=(desired-this.cameraYaw)*(1-Math.exp(-dt*1.8));
+   const depth=27;
+   this.camera.position.set(-depth*Math.cos(this.cameraYaw),20,depth*Math.sin(this.cameraYaw));
+   this.camera.lookAt(0,0,0);
+  }
   // Use render time so the kick plays through hit stop.
   const flight=game.flight;
   if(flight!==this.lastFlight){
@@ -331,7 +372,11 @@ export class View{
    this.camera.translateX(amplitude*Math.cos(27*kick));
    this.camera.translateY(amplitude*.78*Math.sin(36*kick-.7));
   }
-  this.stands.update(dt,this.camera);
+  if(game.beach)this.shore.userData.clock.value=game.clock;
+  else this.stands.update(dt,this.camera);
+  const pass=game.beach&&game.ball.live&&game.ball.targetTeam===0&&(game.flight?.kind==='pass'||game.drill==='receive'&&game.flight?.kind==='free')&&game.rules.last!==game.controlled.id;
+  this.passRing.visible=!!pass;
+  if(pass)this.passRing.position.set(game.flight.target.x,.11,game.flight.target.z);
   game.cameraYaw=this.cameraYaw;
   for(const [i,p] of game.players.entries()){
    const {model,shadow,marker,aura}=this.playerMeshes[i];

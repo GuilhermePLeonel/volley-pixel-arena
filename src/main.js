@@ -17,7 +17,7 @@ const app=document.querySelector('#app');
 app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="topbar"><div class="brand"><img class="brand-mark" src="${rinoIcon}" alt=""><div><b>VOLLEY <em>RINO</em></b><small>ARENA · 3D</small></div></div><div class="top-right"><span class="live-dot"></span><span class="venue">QUADRA CENTRAL</span><span class="divider"></span> <button id="helpBtn">CONTROLES</button></div></header><main id="menu" class="menu"><div class="menu-intro"><div class="eyebrow"><span></span> O JOGO É SEU</div><h1>ENTRE<br><span class="title-line">EM <i>QUADRA.</i></span></h1><p>Monte sua jogada, encontre o espaço e faça a bola cair. Uma experiência de vôlei em 3D para jogar no navegador.</p></div><div class="menu-setup"><div class="team-selectors">
  <div class="fixed-team"><small>SEU TIME</small><strong>${homeTeam.name}</strong></div>
  <label>ADVERSÁRIO<select id="rivalTeam"></select></label>
-<label>DIFICULDADE<select id="difficulty"><option>Normal</option><option>Fácil</option><option>Difícil</option></select></label></div><div class="athlete-card" role="button" tabindex="0" aria-haspopup="dialog"><div id="athletePortrait" class="athlete-portrait"></div><div><small>ATLETA SELECIONADO</small><strong id="athleteName"></strong><span id="athletePosition"></span><span id="coachName" class="coach-name">TÉCNICO · JEFFERSON</span></div><b class="swap-player">TROCAR ↗</b></div><div class="menu-actions"><button id="play" class="primary">JOGAR PARTIDA <span>↗</span></button><button id="train" class="secondary">TREINAR</button><button id="career" class="secondary">CARREIRA</button><button id="supercopa" class="secondary" type="button">SUPERCOPA</button></div><label class="check"><input id="quick" type="checkbox" checked> PARTIDA RÁPIDA <span>· SET ATÉ 7 PONTOS</span></label><div class="menu-note"><b>01 / RINO FINANÇAS</b><span>TECLADO + MOUSE</span></div></div></main><div id="hud" class="hud hidden">
+<label>DIFICULDADE<select id="difficulty"><option>Normal</option><option>Fácil</option><option>Difícil</option></select></label></div><div class="athlete-card" role="button" tabindex="0" aria-haspopup="dialog"><div id="athletePortrait" class="athlete-portrait"></div><div><small>ATLETA SELECIONADO</small><strong id="athleteName"></strong><span id="athletePosition"></span><span id="coachName" class="coach-name">TÉCNICO · JEFFERSON</span></div><b class="swap-player">TROCAR ↗</b></div><div class="menu-actions"><button id="play" class="primary">JOGAR PARTIDA <span>↗</span></button><button id="train" class="secondary">TREINAR</button><button id="career" class="secondary">CARREIRA</button><button id="beach" class="secondary" type="button">PRAIA 2×2</button><button id="supercopa" class="secondary" type="button">SUPERCOPA</button></div><label class="check"><input id="quick" type="checkbox" checked> PARTIDA RÁPIDA <span>· SET ATÉ 7 PONTOS</span></label><div class="menu-note"><b>01 / RINO FINANÇAS</b><span>TECLADO + MOUSE</span></div></div></main><div id="hud" class="hud hidden">
  <div class="hud-top">
   <div class="scoreboard">
    <div class="score" aria-label="Placar">
@@ -44,6 +44,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
   <button id="pauseTouch" class="pause-touch" type="button" aria-label="Opções da partida">Ⅱ</button>
   <div class="game-status">
    <div class="game-message" id="message" role="status"></div>
+   <button type="button" id="beachTip" class="hidden" aria-haspopup="dialog" title="Pausar e ver as dicas da dupla">? DICAS</button>
    <button id="playAgain" class="primary match-restart hidden" type="button">JOGAR DE NOVO</button>
   </div>
  </div>
@@ -69,6 +70,33 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <div class="result-actions"><button id="resultNext" class="primary"></button><button id="resultBack" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupResult" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div>
 </div></div>
 <div class="menu-backdrop" style="--rino-mark:url('${rinoIcon}')" aria-hidden="true"></div>
+<dialog id="beachHelp" aria-labelledby="beachHelpTitle">
+ <h2 id="beachHelpTitle">JOGADAS DA DUPLA</h2>
+ <dl>
+ <dt>1 · RECEPÇÃO</dt><dd>Entre sob a bola para passar. Quem recebe vai atacar. Avance para a rede enquanto a dupla se prepara.</dd>
+ <dt>2 · LEVANTAMENTO</dt><dd>Se a dupla recebeu, vá ao círculo branco. Basta ficar sob a bola. O alvo fica a meio caminho entre o parceiro e a rede, na mesma direção lateral. Ele não se move depois do toque.</dd>
+ <dt>ATAQUE DE SEGUNDA</dt><dd>Passe perto da rede? Salte e bata antes do toque automático. Se errar, fique sob a bola para ainda levantar.</dd>
+ <dt>3 · FINALIZAÇÃO</dt><dd>Vá ao alvo verde, pule e bata no alto com o clique esquerdo ou o botão TOCAR. O terceiro toque é manual.</dd>
+ </dl><form method="dialog"><button class="primary">VOLTAR AO JOGO</button></form>
+</dialog>
+<dialog id="beachMenu" aria-labelledby="beachTitle">
+ <form method="dialog"><button aria-label="Voltar ao menu">×</button></form>
+ <small>AREIA · DUPLAS · 16 × 8 M</small>
+ <h2 id="beachTitle">VÔLEI DE PRAIA</h2>
+ <p id="beachTeams"></p>
+ <button class="primary" data-mode="beach">JOGAR 2×2 ↗</button>
+ <h3>TREINO DE DUPLAS</h3>
+ <p>Sem placar. Escolha um exercício para repetir.</p>
+ <div class="beach-lessons">
+ <button data-mode="beach-receive"><b>01</b> Receber e atacar</button>
+ <button data-mode="beach-set"><b>02</b> Levantar</button>
+ <button data-mode="beach-second"><b>03</b> Atacar de segunda</button>
+ </div>
+ <details open><summary>Como jogar em dupla</summary>
+ <p>Quem recebe vira atacante. A dupla levanta. Entre no círculo branco sob o passe e aguarde, sem apertar nada.</p>
+ <p>O alvo verde fica a meio caminho entre o parceiro e a rede. Ele fica fixo no instante do toque.</p>
+ <p>Para atacar de segunda, pule e bata antes do levantamento. Se errar, continue sob a bola para levantar.</p></details>
+</dialog>
 <dialog id="matchLoader" aria-labelledby="loadTitle">
  <div class="loading-panel">
   <img src="${rinoIcon}" alt="" width="96" height="96">
@@ -314,15 +342,15 @@ async function start(nextMode){
  unlockAudio();
 
  try{
-  const training=nextMode==='training';
+  const training=nextMode==='training',beach=nextMode.startsWith('beach');
   const [,engine,{View},{installTacticalPanel}]=await Promise.all([
    new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))),
-   training?import('./training.js'):import('./game.js'),import('./view.js'),import('./tactical-debug.js'),
+   beach?import('./beach.js'):training?import('./training.js'):import('./game.js'),import('./view.js'),import('./tactical-debug.js'),
   ]);
   setLoadProgress(15,'Preparando os times');
   const stage=fixture??(nextMode==='career'?career[progress.stage]:null);
-  const GameType=training?engine.TrainingGame:engine.Game;
-  const nextGame=new GameType({role:selectedAthlete.role,athlete:selectedAthlete.id,difficulty:stage?.difficulty??$('difficulty').value,
+  const GameType=beach?engine.BeachGame:training?engine.TrainingGame:engine.Game;
+  const nextGame=new GameType({beachDrill:beach?nextMode.split('-')[1]:null,role:selectedAthlete.role,athlete:selectedAthlete.id,difficulty:stage?.difficulty??$('difficulty').value,
    quick:stage?true:$('quick').checked,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
   nextGame.xandao=progress.xandao&&isQuickMatch(nextMode,nextGame.rules.quick);
   if(training){
@@ -335,14 +363,14 @@ async function start(nextMode){
   else{
    view=await View.create($('stage'),nextGame,reportMatchAssets);
    bindCourtInput(view.renderer.domElement);
-   tactics=installTacticalPanel({getGame:()=>game,isActive:()=>active&&!game?.training,resetInput:()=>{
+   tactics=installTacticalPanel({getGame:()=>game,isActive:()=>active&&!game?.training&&!game?.beach,resetInput:()=>{
     touch.reset();game.keys={};game.paused=false;$('pause').classList.add('hidden');
    }});
   }
   setLoadProgress(90,'Montando a quadra');
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   view.resetMatchArt(nextGame);
-  view.setVenue(fixture?.id);
+  view.setVenue(beach?'beach':fixture?.id);
   view.render(nextGame,nextGame.xandao?0:null);
   game=nextGame;
   mode=nextMode;
@@ -350,8 +378,8 @@ async function start(nextMode){
   warmup=game.xandao?10:0;
   active=true;
   if(fixture)cup.hide();
-  $('matchVenue').textContent=fixture?'SUPERCOPA · '+fixture.name:'';
-  $('matchVenue').classList.toggle('hidden',!fixture);
+  $('matchVenue').textContent=beach?(game.drill?'TREINO DE PRAIA':'PRAIA 2×2'):fixture?'SUPERCOPA · '+fixture.name:'';
+  $('matchVenue').classList.toggle('hidden',!fixture&&!beach);
   $('cancelCupPause').classList.toggle('hidden',!fixture);
   showMatchTeams(game.teams);
   tactics.sync();
@@ -359,9 +387,12 @@ async function start(nextMode){
   $('menu').classList.add('hidden');
   $('hud').classList.remove('hidden');
   $('hud').classList.toggle('is-training',training);
+  $('hud').classList.toggle('on-sand',beach);
+  $('hud').classList.toggle('sand-practice',!!game.options.beachDrill);
+  $('beachTip').classList.toggle('hidden',!beach);
   $('hud').classList.remove('is-block-drill');
   $('trainingPanel').classList.toggle('hidden',!training);
-  $('restart').textContent=training?'REINICIAR TREINO':'NOVA PARTIDA';
+  $('restart').textContent=training||game.options.beachDrill?'REINICIAR TREINO':'NOVA PARTIDA';
   $('pauseTouch').setAttribute('aria-label',training?'Pausar treino':'Opções da partida');
   $('pause').classList.add('hidden');
   $('result').classList.add('hidden');
@@ -370,7 +401,7 @@ async function start(nextMode){
   if(training)beginPlay();
   else{
    loader.classList.add('is-ready');
-   $('loadTitle').textContent=fixture?'Rino × '+nextGame.teams[1].name:'Quadra pronta';
+   $('loadTitle').textContent=beach?(game.drill?game.message:'Praia 2×2'):fixture?'Rino × '+nextGame.teams[1].name:'Quadra pronta';
    $('loadStatus').classList.add('hidden');
    $('loadRetry').classList.add('hidden');
    $('loadStart').classList.remove('hidden');
@@ -390,6 +421,21 @@ async function start(nextMode){
  }
 }
 $('play').onclick=()=>start('match');
+$('beachTip').onclick=()=>{
+ if(!game?.beach||game.paused||game.rules.over)return;
+ game.paused=true;
+ resetInput();
+ $('beachHelp').showModal();
+};
+$('beachHelp').onclose=()=>{game.paused=false;resetInput()};
+$('beach').onclick=()=>{
+ $('beachTeams').textContent=selectedAthlete.name+' e '+(selectedAthlete.id==='leonel'?'GN':'Leonel')+' × '+$('rivalTeam').selectedOptions[0].text;
+ $('beachMenu').showModal();
+};
+for(const button of $('beachMenu').querySelectorAll('[data-mode]'))button.onclick=()=>{
+ $('beachMenu').close();
+ start(button.dataset.mode);
+};
 $('train').onclick=()=>start('training');
 $('career').onclick=()=>start('career');
 $('supercopa').onclick=openSupercopa;
@@ -457,7 +503,7 @@ function setAim(x,y,mobile=false){
  const point=view.pointer(x,y);
  if(!point)return;
  const aim=mobile?courtAim(point):{x:clamp(point.x,-12,12),z:clamp(point.z,-7,7)};
- game.aim=game.training?game.aimForDrill(aim):aim;
+ game.aim=game.beach?game.boundAim(aim):game.training?game.aimForDrill(aim):aim;
  }
 function beginAim(){
  if(!canPlay())return false;
@@ -478,7 +524,7 @@ function moveAim(x,y,dt){
   x:game.aim.x+(-y*Math.cos(angle)+x*Math.sin(angle))*18*dt,
   z:game.aim.z+(y*Math.sin(angle)+x*Math.cos(angle))*18*dt,
  });
- game.aim=game.training?game.aimForDrill(aim):aim;
+ game.aim=game.beach?game.boundAim(aim):game.training?game.aimForDrill(aim):aim;
  }
 const touch=installTouchControls({stick:$('joystick'),knob:$('joystickKnob'),attack:$('attackTouch'),
  aimKnob:$('aimKnob'),jump:$('jumpTouch'),pause:$('pauseTouch'),canPlay,
@@ -529,7 +575,12 @@ function updateHUD(){
  $('sets').textContent=rules.sets.join(' : ');
  $('serve').textContent='● SAQUE '+game.teams[rules.server].shortName.toUpperCase();
  $('touches').textContent=rules.touches+' / 3 TOQUES';
- $('rotation').textContent='ROTAÇÃO '+rotations[rules.rotation[0]].name;
+ $('rotation').textContent=game.beach?'2×2':'ROTAÇÃO '+rotations[rules.rotation[0]].name;
+ if(game.beach&&game.drill){
+  $('scoreA').textContent=$('scoreB').textContent='–';
+  $('serve').textContent=({'receive':'RECEBER E ATACAR','set':'LEVANTAR','second':'ATAQUE DE SEGUNDA'})[game.drill];
+  $('sets').textContent='2×2';
+ }
  const message=warmup>0?`Aquecimento · ${Math.ceil(warmup)} s`:rules.over?'Fim de jogo':game.message;
  if($('message').textContent!==message)$('message').textContent=message;
  const hud=$('hud');
@@ -550,6 +601,15 @@ function matchHint(){
  if(game.rules.over||warmup>0)return '';
  if(game.liberoOff)return 'AGUARDE O RETORNO DO LÍBERO';
  if(game.controlled.recoil)return 'RECUPERANDO DO IMPACTO';
+ if(game.beach&&!game.awaitUserServe){
+  if(game.ball.live&&game.ball.targetTeam===0){
+   if(game.rules.last===game.controlled.id)return game.nextTouchNumber()===2?'AVANCE · SUA DUPLA VAI LEVANTAR':'CUBRA O ATAQUE DA DUPLA';
+   if(game.nextTouchNumber()===2)return 'CÍRCULO BRANCO · AGUARDE OU PULE E BATA';
+   if(game.nextTouchNumber()===3)return 'ALVO VERDE · PULE E BATA';
+   return 'FIQUE SOB A BOLA PARA PASSAR';
+  }
+  return 'VOCÊ E SUA DUPLA ALTERNAM OS TOQUES';
+ }
  if(game.stage==='attack-pass')return 'ACOMPANHE O PASSE E ABRA A PASSADA';
  if(game.drill==='block')return touchLayout.matches?'ALINHE NA REDE · TOQUE EM PULAR':'ALINHE NA REDE · ESPAÇO PARA BLOQUEAR';
  if(touchLayout.matches){

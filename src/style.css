@@ -600,3 +600,89 @@ body:has(.menu.hidden) .top-right :is(.live-dot,.venue,.divider) {display:none}
  .menu .fixed-team strong{font-size:23px}
  .menu .swap-player{padding:8px 6px;white-space:nowrap}
 }
+
+#supercopa,#beach{flex:1 0 45%;padding:10px 5px}
+#beach{color:#7ce9e2;border-color:#56dedc80;background:#153031}
+#beachMenu{width:min(440px,95vw);max-height:94dvh;padding:22px;margin:auto;color:#fff;border:1px solid #ffffff33;background:linear-gradient(155deg,#163e40,#161616 40%)}
+#beachMenu::backdrop{background:#080a0bd9}
+#beachMenu form{float:right}
+#beachMenu form button{background:none;border:0;color:white;font-size:26px}
+#beachMenu small,#beachMenu b{color:#87ede4;font-weight:800;letter-spacing:.12em}
+#beachMenu h2{font:800 40px/1 'Barlow Condensed',sans-serif;margin:8px 0}
+#beachMenu h3{margin:20px 0 0;font-size:14px;letter-spacing:.1em}
+#beachMenu p{color:#dfdfdf;font-size:13px;line-height:1.38;margin:8px 0 12px}
+#beachMenu .primary{width:100%;padding:14px}
+.beach-lessons{display:grid;gap:6px}
+.beach-lessons button{text-align:left;border:1px solid #ffffff32;color:white;background:#242526;padding:11px;font-weight:bold}
+.beach-lessons b{margin-right:10px}
+.beach-lessons button:hover{border-color:#87ede4}
+#beachMenu summary{cursor:pointer;color:var(--accent);margin-top:16px;font-weight:bold;font-size:14px}
+
+#beachHelp{width:min(405px,94vw);max-height:90dvh;padding:24px;background:#142428;color:white;margin:auto;border:1px solid #56dedc80}
+#beachHelp::backdrop{background:#000a}
+#beachHelp h2{font:800 32px/1 'Barlow Condensed',sans-serif;margin:0}
+#beachHelp dt{font-weight:bold;font-size:12px;color:#72e9dd;margin-top:12px}
+#beachHelp dd{margin:4px 0;font-size:14px;line-height:1.4}
+#beachHelp button{padding:12px;width:100%}
+#beachTip{pointer-events:auto;background:#10383e;color:#a1fff4;font:bold 11px 'DM Sans',sans-serif;padding:8px 10px;border:1px solid #82e9d6}
+.on-sand .player-info,.on-sand .cup-match-venue{background:#0c2229df;padding:6px 9px;width:fit-content;max-width:100%}
+.on-sand .player-info .mini-label{display:none}
+.on-sand .cup-match-venue{color:#9df6ee}
+.sand-practice .score{visibility:hidden;height:0;min-height:0;padding:0}
+.sand-practice .cup-match-venue{display:none}
+.on-sand .match-meta{background:#12252bf2}
+.on-sand .player-info strong{color:#ffae64}
+@media(max-height:540px){.on-sand .cup-match-venue{display:none}.on-sand .player-info{padding:3px 6px}}
+
+.menu .menu-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.menu .menu-actions button{width:100%;min-width:0;min-height:46px;padding:10px 12px;white-space:nowrap;font-size:12px;letter-spacing:.08em}
+.menu-actions #play{grid-column:1/-1;position:relative;min-height:50px;letter-spacing:.14em}
+.menu-actions #play span{position:absolute;right:17px;top:50%;transform:translateY(-50%)}
+.menu .team-selectors select{height:46px}
+.menu .menu-note{display:none}
+@media(max-width:700px),(pointer:coarse){
+ .menu .menu-actions{gap:8px;margin-top:12px}
+ .menu .menu-actions button{min-height:48px}
+ .menu .check{margin-top:13px}
+}
+@media(max-height:710px) and (max-width:700px){
+ .menu-intro p{display:none}
+ .menu .menu-actions button{min-height:44px}
+ .menu .athlete-portrait{height:54px}
+ .menu .menu-actions{gap:6px}
+ .menu .check{margin-top:9px}
+ .menu .check span{letter-spacing:0}
+}
+@media(pointer:fine) and (min-width:701px) and (max-height:850px){
+ .menu .menu-actions button,.menu-actions #play{min-height:clamp(34px,5.25dvh,44px);padding:7px}
+ .menu .menu-actions{gap:7px}
+ .menu .team-selectors select{height:clamp(35px,6dvh,46px)}
+}
+@media(pointer:fine) and (min-width:701px) and (max-height:680px){
+ .menu-intro p{display:none}
+ .menu .athlete-portrait{height:42px}
+ .menu .menu-actions{gap:5px}
+ .menu .check{margin-top:7px}
+}
+@media(pointer:fine) and (min-width:701px) and (max-height:580px){
+ .menu .eyebrow{display:none}
+ .menu h1{font-size:44px}
+}
+@media(pointer:fine) and (min-width:701px) and (max-height:390px){
+ .menu .menu-actions button,.menu-actions #play{min-height:29px;padding:5px}
+ .menu .team-selectors select{height:30px}
+}
+
+@media(max-width:700px) and (max-height:600px){
+ .menu .eyebrow,.menu .check span{display:none}
+ .menu h1{font-size:40px;margin:4px 0 8px}
+ .menu .team-selectors{margin-top:6px}
+ .menu .athlete-card,.menu .menu-actions{margin-top:8px}
+ .menu .menu-actions button{min-height:43px;padding-block:7px}
+ .menu .check{margin-top:6px}
+}
+@media(pointer:fine) and (min-width:701px) and (max-height:390px){
+ .menu .menu-actions,.menu .check,.menu .athlete-card{margin-top:4px}
+ .menu .athlete-card .coach-name{display:none}
+ .menu .athlete-portrait{height:32px}
+}

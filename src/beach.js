@@ -1,0 +1,157 @@
+import {Game} from './game.js';
+import {BALL_GRAVITY,clamp,clampPlayerX,dist,launch} from './physics.js';
+
+
+const side=team=>team?1:-1;
+const partner=(game,p)=>game.players[p.team*6+1-p.index];
+const aimAt=(player)=>({x:player.x*.5,z:player.z});
+
+function move(p,target,dt,speed){
+ if(p.hitHold||p.recoil)return;
+ const d=dist(p,target);
+ if(d<.065){p.action='idle';p.runUp=0;return}
+ const step=Math.min(d,dt*speed);
+ p.facing=Math.atan2(target.z-p.z,target.x-p.x);
+ p.x=clampPlayerX(p.x+step*Math.cos(p.facing),p.team);
+ p.z=clamp(p.z+step*Math.sin(p.facing),-4.7,4.7);
+ p.anim+=step;p.action='run';
+ if(!p.y)p.runUp+=dt;
+}
+
+// Time to the descending intersection at a chosen contact height.
+function intercept(b,height){
+ const g=b.gravity??BALL_GRAVITY;
+ const t=g?(b.vy+Math.sqrt(Math.max(0,b.vy*b.vy+2*g*(b.y-height))))/g:
+  (height-b.y)/(b.vy||-1);
+ const time=clamp(t,0,2.5);
+ return {x:b.x+b.vx*time,z:b.z+b.vz*time,time};
+}
+
+export class BeachGame extends Game{
+ constructor(options,notify){
+  super({...options,beach:true},notify);
+ }
+ serve(){
+  super.serve();
+  const choice=this.options.athlete??'leonel';
+  this.controlled=this.players[0];
+  this.liberoOff=false;
+  this.pairs=[this.players.slice(0,2),this.players.slice(6,8)];
+  this.duos=this.pairs.flat();
+  this.partnerId=choice==='leonel'?'gn':'leonel';
+  this.drill=this.options.beachDrill;
+  const server=this.servingPlayer();
+  for(const p of this.players){
+   p.inactive=p.index>1;
+   if(p.inactive)continue;
+   p.athleteId=p.team?p.baseAthleteId:p.index?this.partnerId:choice;
+   p.role='Dupla';p.frontRow=true;
+   p.x=side(p.team)*(p===server?8.85:4.7);
+   p.z=(p.index?1:-1)*1.9;
+   p.action=p===server?'serve-ready':'idle';
+  }
+  Object.assign(this.ball,{x:server.x,z:server.z});
+  this.awaitUserServe=server===this.controlled;
+  this.message=this.awaitUserServe?'Seu saque':server.team?'Saque adversário':'Saque da dupla';
+  if(this.drill){
+   this.awaitUserServe=false;
+   this.timer=1.15;
+   this.message=this.drill==='receive'?'Receba e avance para atacar':this.drill==='second'?'Salte e ataque o passe':'Entre sob a bola sem clicar';
+   Object.assign(this.controlled,{x:this.drill==='second'?-2:-4.8,z:-1});
+   Object.assign(this.players[1],{x:-5.8,z:2});
+  }
+ }
+ servingPlayer(){return this.players[this.rules.server*6+this.rules.rotation[this.rules.server]%2]}
+ serveFault(){return null}
+ selectSetRecipient(p){return partner(this,p)}
+ resumePlay(){
+  if(!this.drill)return super.resumePlay();
+  if(this.rallyEnded){this.serve();return}
+  const b=this.ball,receive=this.drill==='receive';
+  const feeder=this.players[receive?6:1];
+  const target={x:receive?-5.4:this.drill==='second'?-1.6:-3.5,z:-1,y:1.65};
+  Object.assign(b,{x:feeder.x,z:feeder.z,y:receive?3.6:1.8,live:true,targetTeam:0});
+  Object.assign(this.rules,{side:feeder.team,touches:1,last:feeder.id,lastTouchTeam:feeder.team});
+  this.trackFlight(receive?'free':'pass',feeder,target);
+  launch(b,target,receive?1.85:1.6);
+  this.hitLock=.16;
+  this.message=receive?'Fique sob a bola para passar':this.drill==='second'?'Pule e bata antes do levantamento':'Chegue ao círculo e aguarde o toque';
+ }
+ point(team,reason){
+  if(!this.drill)return super.point(team,reason);
+  this.finishComet(this.ball.x,this.ball.y,this.ball.z);
+  this.ball.live=false;this.ball.comet=false;this.rallyEnded=true;
+  this.setTarget=null;this.timer=1.45;
+  this.message=team===0&&this.flight?.kind==='attack'?
+   (this.drill==='set'?'Tente levantar sem apertar o botão':'Ataque realizado!'):reason;
+ }
+ contact(p,target,power,forced=false,intendedId=null,button=0){
+  const r=this.rules;
+  if(p.inactive||this.ball.targetTeam!==p.team||r.last===p.id||this.isBlockedHitter(p))return false;
+  const n=r.side===p.team?r.touches+1:1;
+  const mate=partner(this,p);
+  const spike=!p.dive&&p.y>.2&&button===0;
+  let plan=null;
+  if(!spike&&n<3){
+   // Take a snapshot exactly once. Nothing in the flight tracks the runner afterwards.
+   target=n===2?aimAt(mate):{x:side(p.team)*clamp(Math.abs(mate.x),1.6,5.5),z:clamp(mate.z,-3.6,3.6)};
+   if(n===2)plan={height:2.2,time:1.48,kind:'Meio do caminho'};
+   button=0;
+  }else{
+   target={x:-side(p.team)*clamp(Math.abs(target.x),.6,7.95),z:clamp(target.z,-3.95,3.95)};
+  }
+  const ok=super.contact(p,target,power,forced,mate.id,button,plan);
+  if(!ok)return false;
+  if(this.flight.kind==='pass')this.message=p.team?'Recepção adversária':mate===this.controlled?'Sua vez de levantar':'Avance para atacar';
+  if(this.flight.kind==='set')this.message=p.team?'Levantamento adversário':mate===this.controlled?'Ataque no alvo verde':'Levantamento para a dupla';
+  if(this.drill==='set'&&n===2&&spike)this.message='Ataque de segunda · tente levantar';
+  return true;
+ }
+ autoContact(){
+  const p=this.controlled,b=this.ball,n=this.nextTouchNumber();
+  if(!b.live||b.targetTeam!==0||b.vy>=0||b.y<.38||n>2||p.dive||dist(p,b)>.85)return false;
+  // Leave the high ball available for a manual swing, even on a touch screen.
+  if(b.y>(n===2?2.12:1.86))return false;
+  return this.contact(p,this.aim,.42,false,null,2);
+ }
+ updateBots(dt){
+  const b=this.ball,team=b.targetTeam,r=this.rules;
+  const n=r.side===team?r.touches+1:1;
+  if(this.drill&&team===1)return;
+  if(this.drill==='receive'&&team===0&&n===1)return;
+  const pair=this.pairs[team];
+  const target=intercept(b,n===3?3.58:n===2?2.12:1.76);
+  const available=pair.filter(p=>!p.recoil&&!p.hitHold&&p.id!==r.last&&!this.isBlockedHitter(p));
+  const chosen=available.sort((a,b)=>dist(a,target)-dist(b,target))[0];
+  for(const p of this.duos){
+   if(p===this.controlled||p.hitHold||p.recoil)continue;
+   const sign=side(p.team);
+   const speed=p.team?({'Fácil':3.45,'Normal':4.35,'Difícil':5.1}[this.difficulty]??4.35):5.15;
+   if(p===chosen){
+    move(p,target,dt,speed);
+    if(n===3&&this.drill!=='set'&&target.time<.52&&dist(p,target)<1.85&&!p.y&&!p.vy)this.jump(p);
+   }else if(p.team===team&&n===2){
+    move(p,{x:sign*3.6,z:p.z},dt,speed);
+   }else{
+    const block=!this.drill&&p.team!==team&&p.index===0&&n===3&&this.setTarget&&Math.abs(this.setTarget.x)<2.8;
+    move(p,block?{x:sign*1.04,z:this.setTarget.z}:{x:sign*(p.index?5.3:3.75),z:(p.index?1:-1)*1.85},dt,speed);
+    if(block&&target.time<.34&&!p.y&&!p.vy){
+     this.jump(p);p.actionPose='block';p.actionTime=.7;
+    }
+   }
+  }
+  if(['set','second'].includes(this.drill)&&team===0&&n===3){
+   if(b.vy<0&&b.y<=2.25)this.point(0,this.drill==='set'?'Levantamento feito!':'Passe salvo · salte mais cedo');
+   return;
+  }
+  if(!chosen||chosen===this.controlled||this.hitLock>0||b.vy>=0||dist(chosen,b)>.98||b.y<.38)return;
+  if(n===1&&team===0&&dist(this.controlled,b)<.85)return;
+  if(n<3){
+   if(b.y<=(n===2?2.12:1.86))this.contact(chosen,target,.45,true,null,2);
+  }else if(b.y<=3.6&&this.canReachBall(chosen)){
+   const aim={x:-side(team)*(5.75+Math.random()*1.95),z:Math.random()*6.6-3.3};
+   const strong=chosen.y>1.4&&b.y>3.25;
+   this.contact(chosen,aim,strong&&Math.random()<.34?1:.7,true,null,strong?0:2);
+  }
+ }
+}

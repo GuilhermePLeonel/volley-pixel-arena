@@ -144,6 +144,7 @@ export class TrainingGame extends Game{
   return true;
  }
  userTouch(){
+  this.swing();
   if(this.drill==='block')return false;
   if(this.drill==='attack'&&this.stage!=='feed')return false;
   if((this.drill==='defense'&&this.stage!=='incoming')||(this.drill==='set'&&this.stage!=='pass'))return false;
