@@ -1,4 +1,4 @@
-export const BEACH_LENGTH=18, BEACH_WIDTH=10;
+export const BEACH_LENGTH=20, BEACH_WIDTH=10;
 export const BALL_RADIUS=.264;
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -9,7 +9,7 @@ export const PLAYER_JUMP_SPEED=8.6*JUMP_HEIGHT_SCALE;
 export const PLAYER_JUMP_GRAVITY=16*JUMP_HEIGHT_SCALE;
 export const PLAYER_NET_GAP=1.02;
 export const BALL_GRAVITY=9.81;
-export const clampPlayerX=(x,team)=>team?clamp(x,PLAYER_NET_GAP,10.4):clamp(x,-10.4,-PLAYER_NET_GAP);
+export const clampPlayerX=(x,team,halfLength=9)=>team?clamp(x,PLAYER_NET_GAP,halfLength+1.4):clamp(x,-halfLength-1.4,-PLAYER_NET_GAP);
 export function minimumLandingDepth({distance,height,landingHeight,netHeight,arc=0}){
  if(distance<=0)return 0;
  // With q as the fraction of flight remaining after crossing the net,

@@ -1,6 +1,6 @@
 import {beachPartner} from './roster.js';
 import {Game} from './game.js';
-import {BEACH_WIDTH,BALL_GRAVITY,clamp,clampPlayerX,dist,launch} from './physics.js';
+import {BEACH_LENGTH,BEACH_WIDTH,BALL_GRAVITY,clamp,clampPlayerX,dist,launch} from './physics.js';
 
 
 const side=team=>team?1:-1;
@@ -13,7 +13,7 @@ function move(p,target,dt,speed){
  if(d<.065){p.action='idle';p.runUp=0;return}
  const step=Math.min(d,dt*speed);
  p.facing=Math.atan2(target.z-p.z,target.x-p.x);
- p.x=clampPlayerX(p.x+step*Math.cos(p.facing),p.team);
+ p.x=clampPlayerX(p.x+step*Math.cos(p.facing),p.team,BEACH_LENGTH/2);
  p.z=clamp(p.z+step*Math.sin(p.facing),-BEACH_WIDTH/2-.55,BEACH_WIDTH/2+.55);
  p.anim+=step;p.action='run';
  if(!p.y)p.runUp+=dt;
@@ -68,7 +68,7 @@ export class BeachGame extends Game{
   const input=this.movementIntent();
   const x=p.x,z=p.z;
   if(input){
-   p.x=clamp(x+input.x*input.speed*dt,-10.4,-this.halfLength-.18);
+   p.x=clamp(x+input.x*input.speed*dt,-this.halfLength-1.4,-this.halfLength-.18);
    p.z=clamp(z+input.z*input.speed*dt,-this.halfWidth+.15,this.halfWidth-.15);
   }
   const moved=Math.hypot(p.x-x,p.z-z);

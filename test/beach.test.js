@@ -17,17 +17,17 @@ function pass(g,team,receiver){
  return {setter,mate};
 }
 
-test('areia tem dois por lado, área de 18 × 10 e alternância de saque, inclusive com líbero',()=>{
+test('areia tem dois por lado, área de 20 × 10 e alternância de saque, inclusive com líbero',()=>{
  const g=create({role:'Líbero',athlete:'gabe'});
  assert.equal(g.controlled.athleteId,'gabe');
- assert.ok(g.aimValid({x:9,z:-5}));
- assert.ok(!g.aimValid({x:9.1,z:0}));
+ assert.ok(g.aimValid({x:10,z:-5}));
+ assert.ok(!g.aimValid({x:10.1,z:0}));
  assert.ok(!g.aimValid({x:1,z:5.1}));
  for(let i=0;i<6;i++){
   g.rules.rotation[0]=i;g.serve();
   assert.deepEqual(g.players.filter(p=>!p.inactive).map(p=>p.id),[0,1,6,7]);
   assert.equal(g.servingPlayer().id,i%2);
-  assert.ok(g.servingPlayer().x<-9);
+  assert.ok(g.servingPlayer().x<-10);
  }
  g.controlled.x=-1.15;
  g.jump(g.controlled);
@@ -113,8 +113,11 @@ test('dupla escolhida permanece no rodízio e não repete o atleta',()=>{
 
 test('na areia o sacador anda com a bola atrás da linha até lançar ou sacar',()=>{
  const g=create();
+ g.keys={s:true};tick(g,30);
+ assert.equal(g.controlled.x,-11.4);
+ assert.equal(g.planServeShot({x:10,z:0},.5,{limitAim:true}).destination.x,10);
  g.keys={d:true,w:true};tick(g,120);
- assert.ok(g.controlled.x<-9&&g.controlled.z>4.5&&g.controlled.z<5);
+ assert.ok(g.controlled.x<-10&&g.controlled.z>4.5&&g.controlled.z<5);
  assert.equal(g.ball.x,g.controlled.x);
  assert.equal(g.ball.z,g.controlled.z);
  assert.ok(g.userTouch());

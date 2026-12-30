@@ -26,9 +26,9 @@ const diveSlide=.34;
 const diveDuration=.59;
 const spinByTouch={serve:2.5,attack:3.8,block:2.8,set:1.6,pass:1.7};
 
-function opponentAim(target,direction,{distance,height,netHeight,arc,width=4.5}){
- const minimum=clamp(minimumLandingDepth({distance,height,landingHeight:groundHeight,netHeight,arc}),.5,9);
- return {x:direction*clamp(direction*target.x,minimum,9),z:clamp(target.z,-width,width)};
+function opponentAim(target,direction,{distance,height,netHeight,arc,width,depth}){
+ const minimum=clamp(minimumLandingDepth({distance,height,landingHeight:groundHeight,netHeight,arc}),.5,depth);
+ return {x:direction*clamp(direction*target.x,minimum,depth),z:clamp(target.z,-width,width)};
 }
 
 function spikeLandingDepth(ball,direction){
@@ -127,7 +127,7 @@ export class Game{
   const direction=this.rules.server?-1:1;
   if(limitAim)target=opponentAim(target,direction,{
    distance:Math.max(-origin.x*direction,-this.controlled.x*direction),height:origin.y,
-   netHeight:serveNetClearance,arc:serveAimArc,width:this.halfWidth,
+   netHeight:serveNetClearance,arc:serveAimArc,width:this.halfWidth,depth:this.halfLength,
   });
   if(this.beach)target=this.boundAim(target);
   const x=this.rules.server?Math.min(-.5,target.x):Math.max(.5,target.x);
@@ -475,7 +475,7 @@ export class Game{
   const speed=Math.hypot(vx,vz);
   if(!speed)return;
   const dx=vx/speed,dz=vz/speed;
-  const edgeX=clampPlayerX(dx>0?Infinity:-Infinity,player.team);
+  const edgeX=clampPlayerX(dx>0?Infinity:-Infinity,player.team,this.halfLength);
   const edgeZ=dz>0?5.6:-5.6;
   const distance=Math.max(0,Math.min(recoilDistance,dx?(edgeX-player.x)/dx:Infinity,dz?(edgeZ-player.z)/dz:Infinity));
   player.recoil={x:player.x,y:player.y,z:player.z,dx:dx*distance,dz:dz*distance,elapsed:0,progress:0,groundTime:0,facing:Math.atan2(-dz,-dx)};
@@ -526,7 +526,7 @@ export class Game{
   const movement=this.movementIntent();
   const dx=movement?.x??Math.cos(p.facing),dz=movement?.z??Math.sin(p.facing);
   p.dive={x:p.x,z:p.z,dx,dz,elapsed:0,saved:false,
-   targetX:clampPlayerX(p.x+dx*diveDistance,p.team),targetZ:clamp(p.z+dz*diveDistance,-5.6,5.6)};
+   targetX:clampPlayerX(p.x+dx*diveDistance,p.team,this.halfLength),targetZ:clamp(p.z+dz*diveDistance,-5.6,5.6)};
   Object.assign(p,{attackJump:false,jumpProgress:null,runUp:0,runningTakeoff:false,
    facing:Math.atan2(dz,dx),action:'Mergulho',actionPose:'dive',actionTime:.55});
   this.touchAiming=false;
@@ -684,7 +684,7 @@ export class Game{
    const movement=this.movementIntent();
    if(movement){
     const {x:mx,z:mz,speed}=movement;
-    const x=clampPlayerX(player.x+mx*speed*dt,player.team);
+    const x=clampPlayerX(player.x+mx*speed*dt,player.team,this.halfLength);
     const z=clamp(player.z+mz*speed*dt,-5.6,5.6);
     const moved=Math.hypot(x-player.x,z-player.z);
     player.runUp=player.y===0&&player.vy===0&&moved>=desktopSpeed*.78*dt?player.runUp+dt:0;

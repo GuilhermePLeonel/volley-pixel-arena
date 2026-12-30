@@ -4,7 +4,7 @@ import xandaoDeparture from './assets/xandao-despedida.png';
 import petition from './assets/xandao-abaixo-assinado.png';
 import './style.css';
 import {rotations} from './tactics.js';
-import {clamp} from './physics.js';
+import {clamp,BEACH_LENGTH,BEACH_WIDTH} from './physics.js';
 import {courtAim,installTouchControls} from './touch-controls.js';
 import {playExplosion} from './audio.js';
 import {playVictory,victoryMarkup} from './celebration.js';
@@ -82,7 +82,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
 </dialog>
 <dialog id="beachMenu" aria-labelledby="beachTitle">
  <form method="dialog"><button aria-label="Voltar ao menu">×</button></form>
- <small>AREIA · DUPLAS · 18 × 10 M</small>
+ <small>AREIA · DUPLAS · ${BEACH_LENGTH} × ${BEACH_WIDTH} M</small>
  <h2 id="beachTitle">VÔLEI DE PRAIA</h2>
  <p id="beachTeams"></p>
  <button id="choosePartner" type="button" aria-haspopup="dialog"><i id="partnerIcon"></i><span>SUA DUPLA<strong id="partnerName"></strong></span><b>TROCAR ↗</b></button>
