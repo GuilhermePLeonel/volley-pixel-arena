@@ -21,7 +21,7 @@ const serveAimArc=10;
 const recoilDistance=4.4;
 const recoilFlight=.6;
 const recoilDuration=recoilFlight+1;
-const diveDistance=3.15;
+const diveDistance=3.45;
 const diveSlide=.34;
 const diveDuration=.59;
 const spinByTouch={serve:2.5,attack:3.8,block:2.8,set:1.6,pass:1.7};
@@ -101,7 +101,9 @@ export class Game{
   if(this.flight?.comet&&!this.flight.end)this.flight.end={x,y,z,time};
  }
  markBallImpact(x,y,z,strength,ground=false,time=this.clock){
-  this.ball.impact={x,y,z,strength,ground,time};
+  const f=this.flight;
+  const stretch=!ground&&time===f?.started&&['attack','serve'].includes(f.kind);
+  this.ball.impact={x,y,z,strength,ground,time,stretch};
  }
  debugSetup(rotation,server){
   this.rules.rotation=[rotation,rotation];this.rules.server=server;
@@ -254,11 +256,11 @@ export class Game{
   if(!b.live||(p.team?b.x<-.05:b.x>.05))return false;
   if(p.dive){
    const {elapsed,saved,dx,dz}=p.dive;
-   if(saved||elapsed<.035||elapsed>.5||b.y<groundHeight||b.y>1.4)return false;
+   if(saved||elapsed<.025||elapsed>.53||b.y<groundHeight||b.y>1.62)return false;
    // Capsule from the torso to the extended hands, aligned with the dive.
    const x=b.x-p.x,z=b.z-p.z;
-   const reach=clamp(x*dx+z*dz,0,.8);
-   return Math.hypot(x-dx*reach,z-dz*reach)<=1.02;
+   const reach=clamp(x*dx+z*dz,0,1.02);
+   return Math.hypot(x-dx*reach,z-dz*reach)<=1.28;
   }
   return dist(p,b)<=1.15&&b.y>=.25&&b.y<=3.35+p.y;
  }
@@ -313,9 +315,16 @@ export class Game{
   b.pendingFault=!this.beach&&other&&aboveNet&&reason?{team:p.team,reason}:null;
   this.liberoOverhand=!other&&kind==='Levantamento'&&p.role==='Líbero'&&frontZone&&b.y>=1.72&&!setPlan?.forearm;
   this.startBlueRecoil(p);
+  const emergency=kind==='Recepção'&&!!p.recoil;
+  if(emergency&&p!==this.controlled){
+   const safe=Math.random()<.5;
+   shot.duration=safe?1.85:1.04;
+   if(!safe)destination.z=Math.sign(b.z||1)*(this.halfWidth+2.2);
+  }
   b.comet=attack&&power>=1;
   this.trackFlight(blockedAngle?'net':setPlan?.kind==='Bola de segurança'?'free':kind==='Largada'?'tip':attack?'attack':other?'free':
    kind==='Levantamento'?'set':'pass',p,destination);
+  if(emergency)this.flight.emergency=true;
   const chargedImpact={x:b.x,y:b.y,z:b.z};
   this.flight.special=special;
   this.flight.comet=b.comet;
@@ -382,8 +391,9 @@ export class Game{
    const fraction=-ball.x/(destination.x-ball.x);
    Object.assign(destination,{x:direction*.15,y:1.45,z:ball.z+(destination.z-ball.z)*fraction});
   }
-  const duration=blockedAngle?.38:special?Math.hypot(destination.x-ball.x,destination.y-ball.y,destination.z-ball.z)/specialSpikeSpeed:
+  let duration=blockedAngle?.38:special?Math.hypot(destination.x-ball.x,destination.y-ball.y,destination.z-ball.z)/specialSpikeSpeed:
    shotDuration(ball,destination,shotKind,power)/(attack&&power>=1?1.15:1);
+  if(shotKind==='pass')duration=Math.max(1.42,duration+.28);
   return {other,attack,kind,destination,duration,gravity,blockedAngle,special};
  }
  previewShot(){
@@ -396,6 +406,10 @@ export class Game{
   const z=origin.z+(destination.z-origin.z)*fraction;
   if(y<netHeight||Math.abs(z)>=this.halfWidth)shot.previewEnd={x:0,y,z};
   return shot;
+ }
+ safetyReturn(p){
+  // Send a high, central free ball without requiring a jump or a third hit.
+  return this.contact(p,orient(p.team,5.6,0),.28,true,null,2,{kind:'Bola de segurança'});
  }
  aiHit(p){
   const {rules,ball}=this, team=p.team, n=rules.side===team?rules.touches:0;
@@ -411,6 +425,7 @@ export class Game{
    return this.contact(p,target,.45,true);
   }
   if(n===1){
+   if(this.flight?.emergency)return this.safetyReturn(p);
    const play=selectSetPlay(this,p);
    if(play.tip)return this.contact(p,play.tip,.35,true,null,2,play);
    if(play.safe)return this.contact(p,play.safe,.25,true,null,2,play);
@@ -541,6 +556,8 @@ export class Game{
  }
  updateDive(player,dt){
   const dive=player.dive;
+  // A dive started during the impact pause reaches full extension before release.
+  if(this.ballHold&&this.flight.kind==='attack'&&!dive.saved&&dive.elapsed>=.24)return;
   dive.elapsed=Math.min(diveDuration,dive.elapsed+dt);
   const travel=1-(1-clamp(dive.elapsed/diveSlide,0,1))**2;
   player.x=dive.x+(dive.targetX-dive.x)*travel;
@@ -561,6 +578,22 @@ export class Game{
   const setPlan=touches===1?{height:2.25,time:1.26,forearm:true}:null;
   if(this.contact(p,target,.38,false,null,touches===2?2:0,setPlan)){
    dive.saved=true;
+   p.hitHold={remaining:attackHitStopDuration,flight:this.flight,dive};
+   // Close the gap to the hands without crossing the net or restarting the slide.
+   const dx=b.x-p.x,dz=b.z-p.z,d=Math.hypot(dx,dz);
+   if(d>.001){
+    dive.dx=dx/d;dive.dz=dz/d;
+    const shift=Math.max(0,d-.76);
+    p.x=clampPlayerX(p.x+shift*dive.dx,p.team,this.halfLength,this.runoff);
+    p.z=clamp(p.z+shift*dive.dz,-5.6,5.6);
+    p.facing=Math.atan2(dz,dx);
+    if(p.recoil){
+     p.recoil.dx+=p.recoil.x-p.x;
+     p.recoil.dz+=p.recoil.z-p.z;
+     p.recoil.x=p.x;p.recoil.z=p.z;
+    }
+   }
+   dive.x=dive.targetX=p.x;dive.z=dive.targetZ=p.z;
    dive.contact={x:b.x,y:b.y,z:b.z,elapsed:dive.elapsed};
    if(p.dive){
     p.action='Mergulho';
@@ -597,6 +630,11 @@ export class Game{
   p.actionTime=libero?.5:0;
   p.cool=.35;
   if(p===this.controlled)this.notify('jump');
+ }
+ get landingAim(){
+  const f=this.flight;
+  if(!this.ball.live||this.rallyEnded||!f||f.end)return null;
+  return f.kind==='attack'?f.target:null;
  }
  get ballHold(){
   const hold=this.players[this.flight?.playerId]?.hitHold;

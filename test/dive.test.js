@@ -22,7 +22,7 @@ test('mergulho segue o movimento, recupera bola baixa e faz um único toque',()=
  assert.equal(p.dive.dz,1);
  assert.equal(game.diveForward(),false);
  assert.equal(game.userTouch(),false);
- for(let i=0;i<43;i++)game.update(step);
+ for(let i=0;i<68;i++)game.update(step);
  assert.equal(p.dive,null);
  assert.equal(p.x,-5);
  assert.ok(p.z>2);
@@ -52,5 +52,23 @@ test('mergulho alcança ataque distante e deslocado para o lado sem repetir o to
  assert.ok(game.controlled.dive.saved);
  assert.ok(game.ball.live&&game.ball.vy>0);
  assert.equal(game.flight.kind,'pass');
+ assert.equal(game.rules.touches,1);
+});
+
+test('defesa estendida aproxima o atleta e segura o impacto sem parar a partida',()=>{
+ const game=match(-3.8,4.55),p=game.controlled;
+ Object.assign(game.ball,{y:2.6,vy:-4,gravity:0});
+ assert.ok(game.diveForward());
+ for(let i=0;i<24&&!game.ballHold;i++)game.update(step);
+ assert.ok(game.ballHold);
+ const {x,y,z}=game.ball;
+ assert.ok(Math.hypot(p.x-x,p.z-z)<.8);
+ assert.ok(game.ball.vy>6);
+ const clock=game.clock;
+ for(let i=0;i<15;i++)game.update(step);
+ assert.ok(game.clock>clock);
+ assert.deepEqual([game.ball.x,game.ball.y,game.ball.z],[x,y,z]);
+ for(let i=0;i<12;i++)game.update(step);
+ assert.ok(game.ball.y>y);
  assert.equal(game.rules.touches,1);
 });

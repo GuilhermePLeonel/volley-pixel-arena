@@ -1,23 +1,35 @@
 import {celMaterial} from './cel-material.js';
 import * as THREE from 'three';
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {athleteById} from './roster.js';
 
 import {faceFor} from './faces.js';
 
 const sphere=new THREE.SphereGeometry(1,20,13);
-const shoes=new RoundedBoxGeometry(1,1,1,1,.21);
+// The foot is the rounded end of the shin. Only the paint changes at the ankle.
+const shinGeometry=new THREE.LatheGeometry([
+ [0,-.5],[.72,-.5],[.91,-.475],[.96,-.425],[.96,-.18],[1,.36],[.94,.46],[0,.5],
+].map(([r,y])=>new THREE.Vector2(r,y)),16);
 const modelScale=.79;
+const up=new THREE.Vector3(0,1,0);
+const legGeometry=new THREE.LatheGeometry([
+ [0,-.52],[.72,-.51],[.81,-.42],[.92,.08],[1,.35],[.93,.46],[0,.52],
+].map(([r,y])=>new THREE.Vector2(r,y)),12);
+function connect(mesh,a,b,axis){
+ axis.subVectors(b,a);
+ mesh.position.lerpVectors(a,b,.5);
+ mesh.scale.y=axis.length()+.042;
+ if(axis.lengthSq()>1e-8)mesh.quaternion.setFromUnitVectors(up,axis.normalize());
+}
 const trunkGeometry=new THREE.LatheGeometry([
- [0,-1],[.68,-1],[.84,-.97],[.95,-.86],[1,-.68],[1,.63],[.97,.79],
- [.87,.94],[.72,1],[0,1],
+ [0,-1],[.68,-1],[.84,-.97],[.95,-.86],[1,-.68],[.90,.57],[.85,.78],
+ [.69,.94],[.44,1],[0,1],
 ].map(([radius,y])=>new THREE.Vector2(radius,y)),24);
 const headGeometry=new THREE.LatheGeometry([
- [0,-1],[.59,-1],[.78,-.96],[.90,-.84],[.95,-.65],
- [1,.47],[.99,.67],[.91,.85],[.77,.96],[.61,1],[0,1],
+ [0,-.90],[.63,-.90],[.76,-.865],[.86,-.78],[.915,-.62],[.96,-.34],
+ [1,.06],[.99,.42],[.935,.66],[.8,.84],[.56,.96],[.3,1],[0,1],
 ].map(([radius,y])=>new THREE.Vector2(radius,y)),32).rotateY(-Math.PI/2);
 const headUV=headGeometry.attributes.uv;
-for(let i=0;i<headUV.count;i++)headUV.setY(i,(headGeometry.attributes.position.getY(i)+1)*.5);
+for(let i=0;i<headUV.count;i++)headUV.setY(i,(headGeometry.attributes.position.getY(i)+.90)/1.90);
 const ink=new THREE.Color(0x222437);
 
 function toonMaterial(part,kit,map=null){
@@ -41,10 +53,12 @@ function toonMaterial(part,kit,map=null){
     float waist = step(-.40, kitPosition.y);
     vec3 jersey = mix(kitPrimary, kitTrim, max(collar, sidePanel)*.83);
     diffuseColor.rgb *= mix(kitShorts, jersey, waist);
+   #elif KIT_PART == 3
+    diffuseColor.rgb *= kitShorts;
    #elif KIT_PART == 2
-    vec3 sole = mix(kitShorts, vec3(.85,.89,.95), step(-.40, kitPosition.y));
-    vec3 shoe = mix(kitPrimary, kitTrim, step(.21, kitPosition.z));
-    diffuseColor.rgb *= mix(sole, shoe, step(-.25, kitPosition.y));
+    vec3 upper = mix(kitPrimary, kitTrim, step(.35, kitPosition.z));
+    vec3 paint = mix(vec3(.91,.94,1.), upper, step(-.425, kitPosition.y));
+    diffuseColor.rgb = mix(paint, diffuseColor.rgb, step(-.20, kitPosition.y));
    #endif
   `);
  };
@@ -85,7 +99,7 @@ const blockMotion=[[0,plant],[.19,rise],[.36,wall],[.62,wall],[.91,setReady],[1,
 const blockContact=[[0,wall],[.39,wall],[.78,setReady],[1,ready]];
 const diveMotion=[[0,dig],[.27,dive],[.57,dive],[1,ready]];
 const tossMotion=[[0,serveHold],[.62,toss],[1,ready]];
-// Hands follow the torso, shoes are in ground space. Stagger their inertia.
+// Hands follow the torso, feet are in ground space. Stagger their inertia.
 const tossed=pose([.55,-1.04,-.45],[-.87,.53,.45],[.6,-.31,.64],[-.31,.42,.96],[.53,.18,.48]);
 const flail=pose([.48,-1.83,.38],[-.61,.26,.59],[.91,.52,.32],[-.49,1.23,.59],[.27,.62,1.01]);
 const down=pose([.29,-1.56,0],[-.78,.22,-.16],[.69,-.19,-.16],[-.4,.12,.9],[.32,.12,.72]);
@@ -150,15 +164,17 @@ export class PlayerModel {
   const skin=toonMaterial(0,this.kit);
   const head=toonMaterial(0,this.kit,faceFor('joao',inCourt).texture);
   const uniform=toonMaterial(1,this.kit);
-  const shoe=toonMaterial(2,this.kit);
+  this.shinMaterial=toonMaterial(2,this.kit);
   this.skin=skin;
   this.body=new THREE.Group();
   this.root.add(this.body);
   this.trunk=shape(this.body,trunkGeometry,uniform,.255,.333,.205);
   this.headPivot=new THREE.Group();
-  this.headPivot.position.y=.86;
+  this.headPivot.position.y=.655;
+  this.neck=shape(this.body,sphere,skin,.106,.136,.1);
+  this.neck.position.y=.35;
   this.body.add(this.headPivot);
-  this.head=shape(this.headPivot,headGeometry,head,.31,.324,.277);
+  this.head=shape(this.headPivot,headGeometry,head,.311,.35,.293);
   this.hair=shape(this.head,sphere,toonMaterial(0,this.kit),1,1,1);
   this.hair.visible=false;
   this.ears=[-1,1].map(side=>{
@@ -167,7 +183,15 @@ export class PlayerModel {
    return ear;
   });
   this.hands=[-1,1].map(()=>shape(this.body,sphere,skin,.142,.142,.142));
-  this.feet=[-1,1].map(()=>shape(this.root,shoes,shoe,.268,.187,.34));
+  const shorts=toonMaterial(3,this.kit);
+  this.legs=[-1,1].map(()=>({
+   foot:new THREE.Vector3(),
+   thigh:shape(this.root,legGeometry,shorts,.126,1,.128),
+   shin:shape(this.root,shinGeometry,this.shinMaterial,.091,1,.091),
+  }));
+  this.hip=new THREE.Vector3();
+  this.knee=new THREE.Vector3();
+  this.axis=new THREE.Vector3();
   this.pose=new Float32Array(ready);
   this.target=new Float32Array(ready);
   this.impact=new THREE.Vector3();
@@ -185,6 +209,7 @@ export class PlayerModel {
   this.kit.kitShorts.value.set(team.secondary).lerp(ink,.64);
   const tone=athleteById(athleteId)?.skin??'#c88c64';
   this.skin.color.set(tone);
+  this.shinMaterial.color.copy(this.skin.color);
   const face=faceFor(athleteId,this.inCourt);
   this.head.material.map=face.texture;
   this.hair.visible=!!face.geometry;
@@ -201,15 +226,17 @@ export class PlayerModel {
   const serving=action==='serve';
   const blocking=action==='block'||airborne&&Math.abs(p.x)<1.58&&flight?.team!==p.team&&flight?.kind==='attack';
   const jump=p.jumpProgress??unit((this.launchSpeed-p.vy)/(2*this.launchSpeed));
-  let facing=warmup||p.dive?p.facing:p.team?Math.PI:0;
+  const diveState=p.hitHold?.dive??p.dive;
+  let facing=warmup||diveState?p.facing:p.team?Math.PI:0;
   if((attacking||serving)&&justHit)facing=Math.atan2(flight.target.z-p.z,flight.target.x-p.x);
   else if(p.action==='run'&&!action&&!airborne&&p.jumpProgress==null)facing=p.facing;
-  if(p.recoil)facing=p.recoil.facing;
+  if(p.recoil&&!diveState)facing=p.recoil.facing;
   const turn=Math.PI/2-facing-this.root.rotation.y;
   this.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(frozenHit?1:1-Math.exp(-dt*(p.action==='run'?22:15)));
 
   const t=unit(1-p.actionTime/.55),target=this.target;
-  if(p.recoil)sample(recoilMotion,p.recoil.progress+p.recoil.groundTime,target);
+  if(diveState?.contact&&frozenHit)target.set(dive);
+  else if(p.recoil)sample(recoilMotion,p.recoil.progress+p.recoil.groundTime,target);
   else if(p.blockShift!=null){
    target.set(wall);
    // Local X points to screen left when facing the net.
@@ -257,12 +284,12 @@ export class PlayerModel {
   const blend=frozenHit?1:1-Math.exp(-dt*(snap?58:27));
   for(let i=0;i<target.length;i++)this.pose[i]=mix(this.pose[i],target[i],blend);
   const [height,lean,twist]=this.pose;
-  this.body.position.y=height+.048;
+  this.body.position.y=height+.048+.17*unit((height-.31)/.34);
   this.body.rotation.set(lean,twist,-twist*.24);
   const compression=unit((.65-height)*3+Math.max(0,lean)*.32);
   const stretch=unit((height-.65)*5);
   this.trunk.scale.set(.255*(1+.17*compression-.07*stretch),.333*(1-.25*compression+.16*stretch),.205);
-  this.headPivot.position.y=.86-.085*compression+.060*stretch;
+  this.headPivot.position.y=.68-.062*compression+.046*stretch;
   this.headPivot.rotation.set(-lean*.36-(this.inCourt?.19:0),-twist*.24,twist*.16);
   if(p.recoil){
    const {progress,groundTime}=p.recoil;
@@ -271,11 +298,17 @@ export class PlayerModel {
   }
   this.hands[0].position.fromArray(this.pose,3);
   this.hands[1].position.fromArray(this.pose,6);
-  for(const [index,foot] of this.feet.entries()){
-   foot.position.fromArray(this.pose,9+3*index);
-   foot.position.x+=(index?1:-1)*(.022+.035*compression);
-   foot.rotation.set(airborne?-.50*foot.position.z+lean*.28:0,index?.18:-.18,0);
-   foot.scale.z=.34*(1+.37*Math.abs(foot.position.z));
+  this.body.updateMatrix();
+  for(const [index,{foot,thigh,shin}] of this.legs.entries()){
+   foot.fromArray(this.pose,9+3*index);
+   foot.x=foot.x*.85+(index?1:-1)*.035*compression;
+   foot.y-=.084;
+   const hip=this.hip.set(index?.115:-.115,-this.trunk.scale.y*.62,0).applyMatrix4(this.body.matrix);
+   const knee=this.knee.lerpVectors(hip,foot,.45);
+   knee.z+=.05+.19*compression+.15*Math.max(0,foot.y-.11);
+   knee.y+=.055*Math.max(0,-foot.z);
+   connect(thigh,knee,hip,this.axis);
+   connect(shin,foot,knee,this.axis);
   }
   if((attacking||serving)&&justHit&&t<.24){
    const ball=this.impact.copy(flight.origin);
@@ -283,9 +316,9 @@ export class PlayerModel {
    const reach=ball.clampLength(0,1.58/modelScale);
    this.hands[1].position.lerp(reach,(1-smooth(t/.24))*.97);
   }
-  if(p.dive){
-   const {dx,dz,contact,elapsed}=p.dive;
-   const weight=smooth(unit(elapsed/.12))*(1-smooth(unit((elapsed-.35)/.24)));
+  if(diveState){
+   const {dx,dz,contact,elapsed}=diveState;
+   const weight=contact&&elapsed-contact.elapsed<.12?1:smooth(unit(elapsed/.12))*(1-smooth(unit((elapsed-.35)/.24)));
    if(contact&&elapsed-contact.elapsed<.12)this.reach.set(contact.x,Math.max(.15,contact.y-.17),contact.z);
    else this.reach.set(p.x+dx*.67,.25,p.z+dz*.67);
    this.body.worldToLocal(this.reach);

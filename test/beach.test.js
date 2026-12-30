@@ -154,7 +154,7 @@ test('prazo do saque inclui lançamento e respeita pausa e treino',()=>{
  assert.equal(create({beachDrill:'set'}).serveSeconds,null);
 });
 
-test('mira rival fica oculta durante o levantamento e a pausa de impacto',()=>{
+test('mira do ataque aparece no contato, inclusive durante a pausa',()=>{
  const g=create();
  const {setter}=pass(g,1,0);
  assert.ok(g.contact(setter,g.aim,.45,true,null,2));
@@ -164,7 +164,7 @@ test('mira rival fica oculta durante o levantamento e a pausa de impacto',()=>{
  for(let i=0;i<70&&g.flight.kind==='set';i++)tick(g,1);
  assert.equal(g.flight.team,1);
  assert.equal(g.flight.kind,'attack');
- if(g.ballHold)assert.equal(g.rivalAim,null);
+ assert.equal(g.rivalAim,g.flight.target);
  tick(g,3);
  if(g.ballHold)tick(g,Math.ceil(g.ballHold.remaining*60)+1);
  assert.deepEqual(g.rivalAim,g.flight.target);

@@ -193,3 +193,13 @@ test('bloqueio cai atrás do atacante, que não rebate antes da cobertura',()=>{
   assert.equal(g.isBlockedHitter(hitter),false);
  }
 });
+
+test('cortada marca a queda no contato e mantém o alvo durante a pausa',()=>{
+ const g=jumpAttack({run:true,moveAtBoundary:true});
+ assert.ok(g.ballHold);
+ assert.equal(g.landingAim,g.flight.target);
+ assert.ok(g.ball.impact.stretch);
+ const target=g.landingAim;
+ g.update(.05);
+ assert.equal(g.landingAim,target);
+});

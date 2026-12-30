@@ -57,14 +57,19 @@ export class BallModel {
  update(ball,time,inspect=false){
   const {impact}=ball;
   const age=impact?Math.max(0,time-impact.time):Infinity;
-  const fraction=Math.min(age/.20,1);
-  const squeeze=fraction<1?-impact.strength*Math.cos(fraction*Math.PI*1.8)*(1-fraction)**1.65:0;
+  const fraction=Math.min(age/(impact?.stretch ? .32 : .20),1);
+  let squeeze=0;
+  if(fraction<1){
+   squeeze=impact.stretch ? (impact.strength+.17)*(1-fraction)**1.5 :
+    -impact.strength*Math.cos(fraction*Math.PI*1.8)*(1-fraction)**1.65;
+  }
   const axial=1+squeeze,radial=1/Math.sqrt(axial);
   this.root.position.copy(ball);
   this.root.scale.set(radial,axial,radial);
   this.root.quaternion.identity();
   if(fraction<1){
-   this.axis.set(impact.x,impact.y,impact.z);
+   if(impact.stretch)this.axis.set(ball.vx,ball.vy,ball.vz);
+   else this.axis.set(impact.x,impact.y,impact.z);
    if(this.axis.lengthSq()>.000001)this.root.quaternion.setFromUnitVectors(up,this.axis.normalize());
    if(impact.ground){
     const radius=this.mesh.geometry.parameters.radius;

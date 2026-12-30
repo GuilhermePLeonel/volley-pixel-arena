@@ -126,6 +126,7 @@ export class View{
   const ring=new THREE.Mesh(new THREE.RingGeometry(.39,.51,40),red);
   const rim=new THREE.Mesh(new THREE.RingGeometry(.51,.56,40),white);
   const dot=new THREE.Mesh(new THREE.CircleGeometry(.105,16),red);
+  this.landingInk=red;
   this.rivalAim.add(ring,rim,dot);
   this.rivalAim.renderOrder=20;
   this.rivalAim.rotation.x=-Math.PI/2;
@@ -432,9 +433,12 @@ export class View{
    marker.material.opacity=controlled?1:.64;
   }
   this.updateBallModel(game);
-  this.rivalAim.visible=!!game.rivalAim;
-  if(game.rivalAim){
-   this.rivalAim.position.set(game.rivalAim.x,.115,game.rivalAim.z);
+  const landing=game.landingAim??game.rivalAim;
+  this.rivalAim.visible=!!landing;
+  if(landing){
+   this.landingInk.color.setHex(game.flight.team===0?0x0761ed:0xef163c);
+   this.landingInk.opacity=game.ballHold?.flight.kind==='attack' ? .82 : .45;
+   this.rivalAim.position.set(landing.x,.115,landing.z);
    this.rivalAim.scale.setScalar(1+.085*Math.sin(game.clock*11));
   }
   const aim=game.displayAim();
@@ -444,6 +448,7 @@ export class View{
   this.updateSetIndicator(game);
   this.tacticalOverlay.update(game);
   this.updateWarmupArt(game,warmup,dt);
+  if(landing&&game.flight.team===0)this.aim.visible=false;
   this.updateCoachSpeech(game,warmup!==null);
   this.net.update(game);
   this.powerEffects.update(game,this.camera,this.ballModel.root);

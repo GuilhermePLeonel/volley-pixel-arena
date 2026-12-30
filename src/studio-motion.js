@@ -24,7 +24,7 @@ const unit=t=>clamp(t,0,1);
 const ease=t=>t*t*(3-2*t);
 const jumpDuration=2*PLAYER_JUMP_SPEED/PLAYER_JUMP_GRAVITY;
 const floor=.24;
-const diveReach=3;
+const diveReach=3.45;
 const point=(x,y,z)=>({x,y,z});
 const offset=(origin,x,y,z)=>point(origin.x+x,y,origin.z+z);
 
@@ -34,7 +34,7 @@ function segment(start,to,at,duration,gravity=BALL_GRAVITY){
  return {ball,at,duration};
 }
 
-function sampleBall(segments,time){
+function sampleBall(segments,time,clip){
  if(!segments.length)return null;
  let selected=segments[0];
  for(const path of segments){
@@ -46,9 +46,10 @@ function sampleBall(segments,time){
  const y=Math.max(floor,ball.y+ball.vy*t-.5*ball.gravity*t*t);
  const ground=t>=duration&&y<=floor+.00001;
  const impact=ground?{x:0,y:1,z:0,ground:true,strength:.24,time:at+duration}:
-  {x:ball.vx,y:ball.vy,z:ball.vz,ground:false,strength:ball.gravity===0?.24:.13,time:at};
+  {x:ball.vx,y:ball.vy,z:ball.vz,stretch:(clip==='attack'||clip==='serve')&&selected===segments.at(-1),ground:false,strength:ball.gravity===0?.24:.13,time:at};
  return {
   x:ball.x+ball.vx*t,y,z:ball.z+ball.vz*t,
+  vx:ball.vx,vy:ball.vy-ball.gravity*t,vz:ball.vz,
   angle:Math.min(time,at+duration)*5,impact,
  };
 }
@@ -61,9 +62,9 @@ function divePreview(origin,target,useFacing){
   distance>.05?{x:dx/distance,z:dz/distance}:{x:1,z:0};
  const along=dx*direction.x+dz*direction.z;
  const side=dx*direction.z-dz*direction.x;
- const saved=along>=-.20&&Math.hypot(Math.max(0,along-diveReach),side)<=.59;
- const extent=useFacing&&!saved?2.35:clamp(along-.60,0,diveReach-.60);
- const landing=offset(origin,direction.x*extent,0,direction.z*extent);
+ const saved=along>=-.20&&Math.hypot(Math.max(0,along-diveReach-1.02),side)<=1.28;
+ const extent=saved?Math.max(0,along-.76):diveReach;
+ const landing=saved&&extent>0?offset(target,-direction.x*.76,0,-direction.z*.76):offset(origin,direction.x*extent,0,direction.z*extent);
  const source=offset(target,direction.x*.80,1.28,direction.z*.80);
  const contact=point(target.x,saved?.48:floor,target.z);
  const destination=saved?offset(target,-direction.x*1.90,1.24,-direction.z*1.90):
@@ -77,7 +78,7 @@ function actionPaths(clip,origin,contact,at){
  switch(clip){
   case 'pass': return [
    segment(offset(origin,3.2,2.05,-1.45),contact,0,at),
-   segment(contact,offset(origin,2.6,1.45,1.8),at,1.05),
+   segment(contact,offset(origin,2.6,1.45,1.8),at,1.42),
   ];
   case 'set': return [
    segment(offset(origin,2.35,2.56,.9),contact,0,at),
@@ -150,7 +151,7 @@ export function playerPreview(clip,origin,diveTarget=offset(origin,2.25,0,.85),u
     p.actionTime=Math.max(0,.55-(time-at));
    }
    return {
-    player:p,ball:sampleBall(paths,time),flight:time>=at?flight:null,
+    player:p,ball:sampleBall(paths,time,clip),flight:time>=at?flight:null,
     marker:dive?.contact,
     reach:dive?{
      point:dive.contact,
@@ -168,7 +169,7 @@ export function ballPreview(clip){
  const origin=point(-2.75,clip==='attack'?3.9:clip==='serve'?2.45:1.30,-.45);
  const to=point(3.10,clip==='set'?2.55:clip==='pass'?1.5:floor,.83);
  const gravity=clip==='attack'?0:clip==='serve'?20:BALL_GRAVITY;
- const time=clip==='serve'?.93:shotDuration(origin,to,clip,.65);
+ const time=clip==='serve'?.93:clip==='pass'?1.55:shotDuration(origin,to,clip,.65);
  const paths=[segment(origin,to,0,time,gravity)];
- return {duration,sample:time=>({ball:sampleBall(paths,time)})};
+ return {duration,sample:time=>({ball:sampleBall(paths,time,clip)})};
 }

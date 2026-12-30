@@ -80,3 +80,24 @@ test('bloqueio de bola azul empurra o bloqueador na direção da cortada',()=>{
  assert.ok(blocker.recoil.dx>0&&blocker.recoil.dz>0);
  assert.ok(Math.abs(blocker.recoil.dx-2*blocker.recoil.dz)<1e-9);
 });
+
+test('bot derrubado resolve uma única tentativa de passe e a dupla pode devolver sem saltar',t=>{
+ const random=t.mock.method(Math,'random',()=>.2);
+ for(const kind of ['serve','attack'])for(const safe of [true,false]){
+  const game=makeGame(),receiver=game.players[8],mate=game.players[6];
+  Object.assign(receiver,{x:4,z:-1});
+  incoming(game,receiver,kind,true,24,0);
+  random.mock.mockImplementation(()=>safe ? .49 : .50);
+  assert.ok(game.contact(receiver,{x:2,z:0},.45,true));
+  assert.ok(receiver.recoil&&game.flight.emergency);
+  assert.equal(game.aimValid(game.flight.target),safe);
+  if(safe){
+   game.hitLock=0;
+   Object.assign(game.ball,{x:mate.x,y:1.6,z:mate.z,vy:-1});
+   assert.ok(game.aiHit(mate));
+   assert.equal(game.flight.kind,'free');
+   assert.equal(game.ball.targetTeam,0);
+   assert.equal(mate.y,0);
+  }
+ }
+});

@@ -152,7 +152,8 @@ export class BeachGame extends Game{
   this.message=team===0&&this.flight?.kind==='attack'?
    (this.drill==='set'?'Tente levantar sem apertar o botão':'Ataque realizado!'):reason;
  }
- contact(p,target,power,forced=false,intendedId=null,button=0){
+ contact(p,target,power,forced=false,intendedId=null,button=0,safety=null){
+  if(safety?.kind==='Bola de segurança')return super.contact(p,target,power,forced,null,2,safety);
   const r=this.rules;
   if(p.inactive||this.ball.targetTeam!==p.team||r.last===p.id||this.isBlockedHitter(p))return false;
   const n=r.side===p.team?r.touches+1:1;
@@ -200,8 +201,10 @@ export class BeachGame extends Game{
  }
  get rivalAim(){
   const f=this.flight;
-  if(this.drill||!this.ball.live||f?.team!==1||this.ballHold||this.ball.x===f.origin.x)return null;
-  return ['attack','tip','free','serve'].includes(f.kind)?f.target:null;
+  if(!this.ball.live||f?.team!==1)return null;
+  if(f.kind==='attack')return this.landingAim;
+  if(this.drill||this.ballHold||this.ball.x===f.origin.x)return null;
+  return ['tip','free','serve'].includes(f.kind)?f.target:null;
  }
  readCursor(chosen,n){
   if(this.drill||chosen!==this.controlled||n<2||!this.flight)return null;
@@ -289,7 +292,10 @@ export class BeachGame extends Game{
   if(!chosen||chosen===this.controlled||this.hitLock>0||b.vy>=0||dist(chosen,b)>.98||b.y<.38)return;
   if(n===1&&team===0&&!airborne(this.controlled)&&dist(this.controlled,b)<.85)return;
   if(n<3){
-   if(b.y<=(n===2?2.12:1.86))this.contact(chosen,target,.45,true,null,2);
+   if(b.y<=(n===2?2.12:1.86)){
+    if(n===2&&this.flight?.emergency)this.safetyReturn(chosen);
+    else this.contact(chosen,target,.45,true,null,2);
+   }
   }else if(b.y<=3.6&&this.canReachBall(chosen)){
    const aim=this.plannedAim??{x:-side(team)*(6.2+Math.random()*2.25),z:Math.random()*8.4-4.2};
    const strong=chosen.y>1.4&&b.y>3.25;
