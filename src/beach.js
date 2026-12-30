@@ -38,6 +38,7 @@ export class BeachGame extends Game{
   this.read=null;
   const choice=this.options.athlete??'leonel';
   this.controlled=this.players[0];
+  this.releaseBlock();
   this.liberoOff=false;
   this.pairs=[this.players.slice(0,2),this.players.slice(6,8)];
   this.duos=this.pairs.flat();
@@ -57,6 +58,7 @@ export class BeachGame extends Game{
   Object.assign(this.ball,{x:server.x,z:server.z});
   this.awaitUserServe=server===this.controlled;
   this.message=this.awaitUserServe?'Seu saque':server.team?'Saque adversário':'Saque da dupla';
+  if(!this.drill&&server.team)this.rivalAim={x:-5.8-Math.random()*2.05,z:(Math.random()-.5)*7.15};
   this.serveSeconds=this.drill?null:this.awaitUserServe?10:8;
   if(!this.drill&&!this.awaitUserServe)this.timer=1.6+Math.random()*2.4;
   if(this.drill){
@@ -79,11 +81,35 @@ export class BeachGame extends Game{
     this.timer=0;
    }
   }
+  if(this.serveSeconds!=null&&this.rules.server===1)this.moveControlled(dt);
   super.update(dt);
  }
  doServe(manual=null){
   this.serveSeconds=null;
-  super.doServe(manual);
+  super.doServe(manual,this.rivalAim);
+ }
+ canDirectBlock(){
+  const p=this.controlled;
+  return this.ball.live&&this.flight?.team===1&&this.flight.kind!=='serve'&&
+   p.attackJump&&(p.y>0||p.vy>0)&&Math.abs(p.x)<1.58&&!p.recoil&&!p.hitHold;
+ }
+ beginBlock(){
+  if(!this.canDirectBlock())return false;
+  this.controlled.blockShift=0;
+  return true;
+ }
+ releaseBlock(){this.controlled.blockShift=null}
+ moveControlled(dt){
+  const p=this.controlled;
+  if(p.blockShift!=null){
+   if(this.canDirectBlock()){
+    const side=(this.keys.d?1:0)-(this.keys.a?1:0);
+    p.blockShift+=(side*.57-p.blockShift)*(1-Math.exp(-dt*22));
+    return;
+   }
+   this.releaseBlock();
+  }
+  super.moveControlled(dt);
  }
  walkToServe(dt){
   const p=this.controlled;
@@ -117,6 +143,7 @@ export class BeachGame extends Game{
  point(team,reason){
   this.serveSeconds=null;
   this.rivalAim=null;
+  this.releaseBlock();
   if(!this.drill)return super.point(team,reason);
   this.finishComet(this.ball.x,this.ball.y,this.ball.z);
   this.ball.live=false;this.ball.comet=false;this.rallyEnded=true;
@@ -166,7 +193,7 @@ export class BeachGame extends Game{
    // Commit to a lane when the set leaves the hands, before the attacker jumps.
    const z=Math.random()*8.6-4.3;
    this.rivalAim={x:-5.1-Math.random()*4.1,z};
-  }else if(p.team===1&&['attack','tip','free'].includes(kind)){
+  }else if(p.team===1&&['attack','tip','free','serve'].includes(kind)){
    this.rivalAim=this.flight.target;
   }
  }

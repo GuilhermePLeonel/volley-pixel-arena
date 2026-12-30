@@ -131,7 +131,7 @@ export class Game{
   });
   if(this.beach)target=this.boundAim(target);
   const x=this.rules.server?Math.min(-.5,target.x):Math.max(.5,target.x);
-  const destination={x,z:target.z,y:limitAim?groundHeight:.35};
+  const destination={x,z:target.z,y:limitAim||this.beach?groundHeight:.35};
   const gravity=special?36:strong?26:jumping?16:9.8;
   let duration=strong?Math.hypot(x-origin.x,target.z-origin.z)/(MAX_SPIKE_SPEED*(special?2.05:1.55)):
    jumping?1.2-.55*power:1.55-.32*power;
@@ -193,7 +193,7 @@ export class Game{
    p===server||(Math.abs(p.x)<=9.05&&Math.abs(p.z)<=4.55));
   return onCourt?null:{winner:receiving,reason:'Jogador fora da quadra no saque'};
  }
- doServe(manual=null){
+ doServe(manual=null,botTarget=null){
   const team=this.rules.server,receiving=1-team,server=this.servingPlayer(),b=this.ball;
   const tossed=Boolean(manual&&this.serveToss);
   b.live=true;
@@ -209,7 +209,7 @@ export class Game{
   let shot;
   if(manual)shot=this.planServeShot(manual.target,manual.power,{...manual,limitAim:true});
   else{
-   const target=orient(team,5.8+Math.random()*2.05,(Math.random()-.5)*7.15);
+   const target=botTarget??orient(team,5.8+Math.random()*2.05,(Math.random()-.5)*7.15);
    shot=this.planServeShot(target,.38);
   }
   this.trackFlight('serve',server,shot.destination);
@@ -440,12 +440,13 @@ export class Game{
   const attack=this.flight;
   if(this.hitLock>=.5||!['attack','tip'].includes(attack?.kind)||crossY<2.57)return false;
   const team=1-attackingTeam;
+  const gap=p=>Math.abs(p.z+(p.blockShift??0)-crossZ);
   const blockers=this.players.slice(team*6,team*6+6).filter(p=>
    !p.inactive&&!p.hitHold&&!p.recoil&&(this.beach||isFront(p,this.rules.rotation[team]))&&p.role!=='Líbero'&&p.y>.17&&
-   (p.actionPose==='block'||p===this.controlled)&&Math.abs(p.x)<1.13&&
-   Math.abs(p.z-crossZ)<.68&&crossY<2.47+p.y);
+   (p.actionPose==='block'||p===this.controlled)&&Math.abs(p.x)<(p.blockShift!=null?1.58:1.13)&&
+   gap(p)<.68&&crossY<2.47+p.y);
   if(!blockers.length)return false;
-  const defender=blockers.reduce((a,b)=>Math.abs(a.z-crossZ)<Math.abs(b.z-crossZ)?a:b);
+  const defender=blockers.reduce((a,b)=>gap(a)<gap(b)?a:b);
   const direction=attackingTeam?1:-1, b=this.ball;
   const pace=Math.hypot(b.vx,b.vz);
   this.finishComet(0,crossY,crossZ,crossTime);
@@ -456,7 +457,7 @@ export class Game{
   const hitter=this.players[attack.playerId]??attack.origin;
   const depth=Math.max(Math.abs(hitter.x)+1.9,clamp(2.75+pace*.12,2.75,4.8));
   const destination={x:direction*Math.min(this.halfLength-.15,depth),y:groundHeight,
-   z:clamp(hitter.z+(crossZ-hitter.z)*.3,-this.halfWidth+.15,this.halfWidth-.15)};
+   z:clamp(hitter.z+(crossZ-hitter.z)*.3+(defender.blockShift??0)*3,-this.halfWidth+.15,this.halfWidth-.15)};
   this.trackFlight('block',defender,destination);
   this.flight.cover=attack;
   // Give a high jumper room to descend while the rebound clears the front row.

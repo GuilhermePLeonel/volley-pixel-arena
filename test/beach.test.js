@@ -185,3 +185,42 @@ test('defensor lê com atraso e sorteia o erro apenas uma vez por jogada',t=>{
  g.clock+=.2;
  assert.equal(g.readCursor(g.controlled,3).target.z,3);
 });
+
+test('a mira do saque aparece antes do golpe e permite antecipar a recepção',()=>{
+ const g=create();
+ g.rules.server=1;
+ g.serve();
+ const {x,z}=g.rivalAim;
+ const start=g.controlled.z;
+ g.keys.d=true;tick(g,10);
+ assert.ok(g.controlled.z>start);
+ g.keys.d=false;
+ g.doServe();
+ assert.equal(g.rivalAim.x,x);
+ assert.equal(g.rivalAim.z,z);
+ assert.equal(g.rivalAim,g.flight.target);
+ g.trackFlight('pass',g.controlled,{x:-3,z:0});
+ assert.equal(g.rivalAim,null);
+});
+
+test('bloqueio dirigido só ativa no salto e muda o alcance para o lado escolhido',()=>{
+ for(const side of [-1,1]){
+  const g=create(),p=g.controlled;
+  g.awaitUserServe=false;
+  Object.assign(g.ball,{live:true,x:2,y:3.4,z:0,vx:-10,targetTeam:0});
+  g.trackFlight('attack',g.players[6],{x:-7,z:0});
+  Object.assign(p,{x:-1.04,z:0});
+  assert.equal(g.beginBlock(),false);
+  g.special();
+  assert.ok(g.beginBlock());
+  g.keys[side<0?'a':'d']=true;
+  for(let i=0;i<12;i++){g.updateJump(p,1/60);g.moveControlled(1/60)}
+  assert.equal(p.z,0);
+  assert.ok(p.blockShift*side>.5);
+  assert.equal(g.tryBlock(1,3,-side),false);
+  assert.ok(g.tryBlock(1,3,side));
+  assert.ok(g.flight.target.z*side>0);
+  g.releaseBlock();
+  assert.equal(p.blockShift,null);
+ }
+});

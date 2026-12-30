@@ -208,6 +208,14 @@ export class PlayerModel {
 
   const t=unit(1-p.actionTime/.55),target=this.target;
   if(p.recoil)sample(recoilMotion,p.recoil.progress+p.recoil.groundTime,target);
+  else if(p.blockShift!=null){
+   target.set(wall);
+   // Local X points to screen left when facing the net.
+   target[3]-=p.blockShift/modelScale;
+   target[6]-=p.blockShift/modelScale;
+   target[4]-=p.blockShift*.17;
+   target[7]+=p.blockShift*.17;
+  }
   else if(action==='swing')sample(swingMotion,t,target);
   else if(attacking)sample(spikeMotion,t,target);
   else if(serving)sample(serveMotion,t,target);
