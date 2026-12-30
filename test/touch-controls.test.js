@@ -106,3 +106,35 @@ test('no celular, o botão preserva o saque e só libera o ataque no ar a partir
   assert.equal(g.controlled.dive.roll,true);
  }
 });
+
+test('cargas móveis independentes no saque, salto e ataque de quadra e praia',()=>{
+ for(const Type of [Game,BeachGame]){
+  const game=new Type({desktopCharge:true,role:'Levantador',athlete:'joao',difficulty:'Normal',quick:true},()=>{});
+  const jump=element(),attack=element();
+  installTouchControls({jump,attack,stick:element(),knob:element(),aimKnob:element(),pause:element(),
+   canPlay:()=>true,move:()=>{},aim:()=>{},onPause:()=>{},
+   onJump:()=>game.beginCharge('jump'),endJump:()=>game.releaseCharge('jump'),
+   cancelJump:()=>{game.charging.jump=null},
+   beginAim:()=>{game.beginCharge('attack');return true},
+   endAim:()=>game.releaseCharge('attack'),cancelAim:()=>{game.charging.attack=null}});
+  assert.equal(mobileAction(game),'LANÇAR');
+  attack.emit('pointerdown');game.clock+=.48;attack.emit('pointerup');
+  assert.equal(mobileAction(game),'SACAR');
+  jump.emit('pointerdown',{pointerId:2});attack.emit('pointerdown');
+  game.clock+=.6;
+  assert.equal(game.controlled.vy,0);
+  jump.emit('pointerup',{pointerId:2});
+  assert.ok(game.controlled.vy>0);
+  assert.equal(game.charge('attack'),1);
+  attack.emit('pointercancel');
+  assert.equal(game.charging.attack,null);
+  game.awaitUserServe=game.serveToss=false;
+  game.controlled.vy=0;
+  game.ball.targetTeam=0;
+  Object.assign(game.rules,{side:0,touches:1});
+  assert.equal(mobileAction(game),'ATACAR');
+  jump.emit('pointerdown');jump.emit('lostpointercapture');
+  assert.equal(game.charging.jump,null);
+  assert.equal(game.controlled.vy,0);
+ }
+});

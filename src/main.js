@@ -64,7 +64,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
    </div>
   </div>
  </div>
-</div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupPause" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Nas partidas, use ROLAR no chão para defender na direção do analógico. A partir do segundo toque da equipe, pule e use ATACAR. Arraste para mirar e solte para bater. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Segure Espaço e solte para saltar. Segure o botão esquerdo e solte para bater. Metade da carga dá um ataque amarelo e a carga completa dá um azul. No saque, carregue uma vez para lançar e outra para bater. Use o botão direito para mergulhar na direção do movimento.</p><p>No chão, o toque para o outro lado sai como largada.</p><p class="touch-guide">No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O contorno dourado indica o ápice. Para a cortada especial, corra antes de pular e acerte no ápice. No saque, o brilho indica a janela de força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
+</div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupPause" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Segure PULAR e solte para saltar. O líbero mergulha ao tocar. Use ROLAR na recepção. A partir do segundo toque, carregue ATACAR junto com PULAR. Arraste para mirar e solte para bater. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Segure Espaço e solte para saltar. Segure o botão esquerdo e solte para bater. Metade da carga dá um ataque amarelo e a carga completa dá um azul. No saque, carregue uma vez para lançar e outra para bater. Use o botão direito para mergulhar na direção do movimento.</p><p>No chão, o toque para o outro lado sai como largada.</p><p class="touch-guide">Metade da carga dá um ataque amarelo e a carga completa dá um azul. No saque, segure LANÇAR e solte. Depois, carregue SACAR.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
 <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div>
  <h2 id="resultTitle"></h2><div id="resultContent"></div>
  <div class="result-actions"><button id="resultNext" class="primary"></button><button id="resultBack" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupResult" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div>
@@ -74,7 +74,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <h2 id="beachHelpTitle">JOGADAS DA DUPLA</h2>
  <dl>
  <dt class="desktop-guide">CARGA NO DESKTOP</dt><dd class="desktop-guide">Segure Espaço e solte para pular. Segure o botão esquerdo e solte no contato. De 50% até 99% o ataque é amarelo. Com 100%, é azul.</dd>
- <dt>SAQUE</dt><dd>Você tem 10 s para sacar e pode recuar 5 m. Os bots têm até 8 s. <span class="desktop-guide">Mire e segure o botão esquerdo. Solte para lançar e carregue novamente para bater. Pode carregar o salto junto.</span><span class="touch-guide">Toque para sacar parado ou pule para lançar, pule de novo e bata no alto.</span></dd>
+ <dt>SAQUE</dt><dd>Você tem 10 s para sacar e pode recuar 5 m. Os bots têm até 8 s. <span class="desktop-guide">Mire e segure o botão esquerdo. Solte para lançar e carregue novamente para bater. Pode carregar o salto junto.</span><span class="touch-guide">Segure LANÇAR e solte. Carregue PULAR e SACAR juntos ou saque em pé.</span></dd>
  <dt>DEFESA</dt><dd>Após o golpe, a mira vermelha indica onde a bola vai cair. Um fecha a rede, o outro cobre o fundo. A defesa automática só funciona no chão.</dd>
  <dt>BLOQUEIO</dt><dd>No computador, pule junto à rede e segure o botão direito no ar. Use A ou D para direcionar as mãos.</dd>
  <dt>CELULAR</dt><dd>No chão, use ROLAR na direção do analógico. A partir do segundo toque da dupla, pule e use ATACAR.</dd>
@@ -380,7 +380,7 @@ async function start(nextMode,recovered=false){
   setLoadProgress(15,'Preparando os times');
   const stage=fixture??(nextMode==='career'?career[progress.stage]:null);
   const GameType=beach?engine.BeachGame:training?engine.TrainingGame:engine.Game;
-  const nextGame=new GameType({desktopCharge:matchMedia('(pointer: fine)').matches,partner:beach?partner.id:null,beachDrill:beach?nextMode.split('-')[1]:null,role:selectedAthlete.role,athlete:selectedAthlete.id,difficulty:stage?.difficulty??$('difficulty').value,
+  const nextGame=new GameType({desktopCharge:true,partner:beach?partner.id:null,beachDrill:beach?nextMode.split('-')[1]:null,role:selectedAthlete.role,athlete:selectedAthlete.id,difficulty:stage?.difficulty??$('difficulty').value,
    quick:stage?true:$('quick').checked,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
   nextGame.xandao=progress.xandao&&isQuickMatch(nextMode,nextGame.rules.quick);
   if(training){
@@ -561,16 +561,17 @@ function beginAim(){
  if(action==='PASSE')return false;
  if(action==='BLOQ.')return game.beginBlock();
  game.aim=game.boundAim(game.aim);
+ game.beginCharge('attack');
  game.touchAiming=true;
  return true;
 }
 function cancelAim(){
- if(game){game.touchAiming=false;game.releaseBlock?.()}
+ if(game){game.charging.attack=null;game.touchAiming=false;game.releaseBlock?.()}
 }
 function endAim(){
  const aiming=game.touchAiming;
+ if(aiming&&canPlay())game.releaseCharge('attack');
  cancelAim();
- if(aiming&&canPlay()&&['SACAR','TOCAR','ATACAR'].includes(mobileAction(game)))game.userTouch();
 }
 function togglePause(){if(!active||!$('result').classList.contains('hidden'))return;game.paused=!game.paused;$('pause').classList.toggle('hidden',!game.paused)}
 function moveAim(x,y,dt){
@@ -584,7 +585,8 @@ function moveAim(x,y,dt){
  }
 const touch=installTouchControls({stick:$('joystick'),knob:$('joystickKnob'),attack:$('attackTouch'),
  aimKnob:$('aimKnob'),jump:$('jumpTouch'),pause:$('pauseTouch'),canPlay,
- move:(x,y)=>{if(game)game.touchMove={x,y}},aim:moveAim,beginAim,endAim,cancelAim,onJump:()=>game.special(),onPause:togglePause});
+ move:(x,y)=>{if(game)game.touchMove={x,y}},aim:moveAim,beginAim,endAim,cancelAim,onJump:()=>game.beginCharge('jump'),
+ endJump:()=>game.releaseCharge('jump'),cancelJump:()=>{if(game)game.charging.jump=null},onPause:togglePause});
 window.addEventListener('keydown',event=>{
  if(!active||document.querySelector('dialog[open]'))return;
  const key=event.key.toLowerCase();
@@ -673,17 +675,15 @@ function updateHUD(){
   $('attackTouch').setAttribute('aria-label',action+' · '+help);
  }
  const jump=$('jumpTouch');
- const jumpLabel=game.awaitUserServe&&!game.serveToss?'LANÇAR':'PULAR';
- if(jump.textContent!==jumpLabel){
-  jump.textContent=jumpLabel;
-  jump.setAttribute('aria-label',jumpLabel==='LANÇAR'?'Lançar a bola para o saque':'Pular ou mergulhar');
- }
+ jump.disabled=game.awaitUserServe&&!game.serveToss;
 }
 
 function matchHint(){
  if(game.rules.over||warmup>0)return '';
  if(game.liberoOff)return 'AGUARDE O RETORNO DO LÍBERO';
  if(game.controlled.recoil)return 'RECUPERANDO DO IMPACTO';
+ if(touchLayout.matches&&game.awaitUserServe)return game.serveToss?'CARREGUE PULAR E SACAR · SOLTE PARA AGIR':'SEGURE LANÇAR · ARRASTE E SOLTE';
+ if(touchLayout.matches&&game.ball.live&&game.nextTouchNumber()>=2)return 'SEGURE E SOLTE PARA PULAR E BATER';
  if(game.chargeEnabled&&game.awaitUserServe&&!game.serveToss)return 'MIRE E SEGURE O CLIQUE · SOLTE PARA LANÇAR';
  if(game.beach&&game.awaitUserServe&&!game.serveToss)return touchLayout.matches?'ANDE · LANCE OU SAQUE':'WASD PARA ANDAR · ESPAÇO LANÇA · CLIQUE SACA';
  if(game.chargeEnabled&&game.serveToss)return 'ESPAÇO CARREGA O SALTO · SOLTE O CLIQUE PARA SACAR';
@@ -701,7 +701,7 @@ function matchHint(){
   return 'VOCÊ E SUA DUPLA ALTERNAM OS TOQUES';
  }
  if(game.stage==='attack-pass')return 'ACOMPANHE O PASSE E ABRA A PASSADA';
- if(game.drill==='block')return touchLayout.matches?'ALINHE NA REDE · TOQUE EM PULAR':'ALINHE NA REDE · ESPAÇO PARA BLOQUEAR';
+ if(game.drill==='block')return touchLayout.matches?'ALINHE NA REDE · SEGURE E SOLTE PULAR':'ALINHE NA REDE · ESPAÇO PARA BLOQUEAR';
  if(touchLayout.matches){
   if(game.awaitUserServe)return game.serveToss?'PULAR PARA ALCANÇAR · TOCAR PARA BATER':'TOQUE PARA SACAR · LANCE PARA O SAQUE VIAGEM';
   if(!game.training)return 'ROLE PARA DEFENDER · PULE PARA ATACAR';

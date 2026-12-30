@@ -5,9 +5,11 @@ export function courtAim({x,z}){
 }
 
 export function mobileAction(game){
- if(game.awaitUserServe)return 'SACAR';
+ if(game.awaitUserServe)return game.chargeEnabled&&!game.serveToss?'LANÇAR':'SACAR';
  if(game.training)return 'TOCAR';
  const p=game.controlled;
+ if(game.chargeEnabled&&!p.dive&&(game.charging.attack!==null||
+    game.ball.targetTeam===p.team&&game.nextTouchNumber()>=2))return 'ATACAR';
  if((p.y===0&&p.vy===0)||p.dive)return 'ROLAR';
  if(game.ball.targetTeam===p.team&&game.nextTouchNumber()>=2)return 'ATACAR';
  return game.beach&&game.canDirectBlock()?'BLOQ.':'PASSE';
@@ -21,7 +23,7 @@ export function joystickVector(dx,dy,radius,deadZone=.12){
  return {x:dx/distance*magnitude,y:dy/distance*magnitude};
 }
 
-export function installTouchControls({stick,knob,attack,aimKnob,jump,pause,canPlay,move,aim,beginAim,endAim,cancelAim,onJump,onPause}){
+export function installTouchControls({stick,knob,attack,aimKnob,jump,pause,canPlay,move,aim,beginAim,endAim,cancelAim,onJump,endJump,cancelJump,onPause}){
  let stickPointer=null,stickOrigin=null;
  let shotPointer=null,shotOrigin=null,shotVector={x:0,y:0},aimApplied=false;
  function clearStick(){
@@ -52,13 +54,25 @@ export function installTouchControls({stick,knob,attack,aimKnob,jump,pause,canPl
  for(const name of ['pointerup','pointercancel','lostpointercapture']){
   stick.addEventListener(name,e=>{if(e.pointerId===stickPointer)clearStick()});
  }
+ let jumpPointer=null;
+ function finishJump(release){
+  if(jumpPointer===null)return;
+  jumpPointer=null;
+  if(release&&canPlay())endJump?.();
+  else cancelJump?.();
+ }
  jump.addEventListener('pointerdown',e=>{
-  if(e.button!==0||!canPlay())return;
+  if(e.button!==0||!canPlay()||jumpPointer!==null)return;
   e.preventDefault();
+  jumpPointer=e.pointerId;
+  jump.setPointerCapture(e.pointerId);
   onJump();
  });
+ for(const name of ['pointerup','pointercancel','lostpointercapture']){
+  jump.addEventListener(name,e=>{if(e.pointerId===jumpPointer)finishJump(name==='pointerup')});
+ }
  // Keyboard and assistive technology activate the native button without a pointer event.
- jump.addEventListener('click',e=>{if(e.detail===0&&canPlay())onJump()});
+ jump.addEventListener('click',e=>{if(e.detail===0&&canPlay()){onJump();endJump?.()}});
  pause.addEventListener('click',()=>{reset();onPause()});
  attack.addEventListener('pointerdown',e=>{
   if(!canPlay()||shotPointer!==null)return;
@@ -86,6 +100,6 @@ export function installTouchControls({stick,knob,attack,aimKnob,jump,pause,canPl
   });
  }
  function update(dt){if(shotPointer!==null&&(shotVector.x||shotVector.y)&&canPlay()){aim(shotVector.x,shotVector.y,dt);aimApplied=true}}
- function reset(){clearStick();clearShot();cancelAim()}
+ function reset(){finishJump(false);clearStick();clearShot();cancelAim()}
  return {reset,update};
 }
