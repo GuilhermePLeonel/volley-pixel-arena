@@ -117,10 +117,17 @@ export class View{
   this.rivalAim=new THREE.Group();
   const red=new THREE.MeshBasicMaterial({color:0xef163c,side:THREE.DoubleSide});
   const white=new THREE.MeshBasicMaterial({color:0xfff6e5,side:THREE.DoubleSide});
+  for(const material of [red,white]){
+   material.transparent=true;
+   material.depthTest=false;
+   material.depthWrite=false;
+   material.opacity=.92;
+  }
   const ring=new THREE.Mesh(new THREE.RingGeometry(.39,.51,40),red);
   const rim=new THREE.Mesh(new THREE.RingGeometry(.51,.56,40),white);
   const dot=new THREE.Mesh(new THREE.CircleGeometry(.105,16),red);
   this.rivalAim.add(ring,rim,dot);
+  this.rivalAim.renderOrder=20;
   this.rivalAim.rotation.x=-Math.PI/2;
   this.rivalAim.visible=false;
   this.scene.add(this.rivalAim);
@@ -350,14 +357,22 @@ export class View{
   const p=game.controlled;
   const portrait=this.camera.aspect<.8;
   const distance=portrait?Math.max(10.6,4.8/this.camera.aspect):8.8;
-  const follow=this.follow??={x:p.x,z:p.z,lift:0};
+  const follow=this.follow??={x:p.x,z:p.z,lift:0,focus:0};
   const blend=1-Math.exp(-dt*9);
-  follow.x+=(p.x-follow.x)*blend;
-  follow.z+=(p.z-follow.z)*blend;
+  // Frame the receiver and the landing ring together, even on narrow screens.
+  const aim=game.rivalAim;
+  const span=aim?Math.abs(aim.z-p.z)/2+.85:0;
+  const halfFov=Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect;
+  const extra=aim?Math.max(0,span/halfFov-distance):0;
+  const x=aim?Math.min(p.x,aim.x)-extra:p.x;
+  const z=aim?(p.z+aim.z)/2:p.z;
+  follow.x+=(x-follow.x)*blend;
+  follow.z+=(z-follow.z)*blend;
+  follow.focus+=(Number(!!aim)-follow.focus)*blend;
   const jump=p.attackJump?Math.min(1,p.y/3.15):0;
   follow.lift+=(jump-follow.lift)*(1-Math.exp(-dt*12));
   const height=(portrait?distance*.61:5.6)+follow.lift*3.9;
-  const yaw=Math.atan2(follow.z*.78,distance+3-follow.x);
+  const yaw=Math.atan2(follow.z*.78*(1-follow.focus),distance+3-follow.x);
   const pitch=(portrait?.268:.32)+follow.lift*.16;
   this.cameraYaw=yaw;
   this.camera.position.set(follow.x-distance,height,follow.z);
