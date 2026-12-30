@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="theme-color" content="#15161b">
+ <link rel="icon" type="image/png" href="/src/assets/volley-rino.png">
+ <link rel="stylesheet" href="/src/studio.css">
+ <title>Estúdio 3D · Volley Rino</title>
+</head>
+<body>
+ <header class="top">
+  <div class="title">
+   <img src="/src/assets/volley-rino.png" alt="" width="46" height="46">
+   <div><p>Volley Rino</p><h1>Estúdio 3D</h1></div>
+  </div>
+  <nav aria-label="Objeto da prévia">
+   <button type="button" data-mode="player" aria-pressed="true">Atletas</button>
+   <button type="button" data-mode="ball" aria-pressed="false">Bola</button>
+  </nav>
+  <a class="back" href="/">Menu do jogo <span aria-hidden="true">↗</span></a>
+ </header>
+ <main>
+  <section class="preview" aria-labelledby="subject">
+   <div class="viewport" id="viewport" tabindex="0" aria-label="Prévia 3D interativa">
+    <div class="overlay">
+     <h2 id="subject">Leonel</h2>
+     <p id="subject-detail">Ponteiro · Rino Finanças</p>
+    </div>
+    <button type="button" class="camera" id="camera">Centralizar câmera</button>
+    <div class="status" id="status" role="status" hidden></div>
+   </div>
+   <p class="guide" id="guide">Arraste para girar · WASD ou setas para mover · Clique direito para mergulhar na direção do movimento · Shift + clique para posicionar a bola.</p>
+   <div class="timeline">
+    <button id="play" type="button">Pausar</button>
+    <button id="replay" type="button">Reiniciar</button>
+    <input id="time" type="range" min="0" max="2" step=".001" value="0" aria-label="Posição na animação">
+    <output id="seconds" for="time">0,00 s</output>
+    <select id="speed" aria-label="Velocidade da animação">
+     <option value=".25">0,25×</option><option value=".5">0,5×</option>
+     <option value="1" selected>1×</option><option value="1.5">1,5×</option>
+    </select>
+    <label class="loop"><input id="loop" type="checkbox" checked> Repetir</label>
+   </div>
+  </section>
+  <aside class="controls" aria-label="Configuração da prévia">
+   <section id="player-settings">
+    <h2>Posição</h2>
+    <div id="roles" class="choices"></div>
+    <div class="selectors">
+     <label for="athlete">Atleta<select id="athlete"></select></label>
+     <label for="team">Uniforme<select id="team"></select></label>
+    </div>
+   </section>
+   <section>
+    <h2>Animação</h2>
+    <div id="motions" class="choices"></div>
+   </section>
+   <section id="proportions">
+    <h2>Ajustes da prévia</h2>
+    <label for="scale">Escala do atleta <output id="scale-value" for="scale">100%</output></label>
+    <input id="scale" type="range" min="70" max="130" value="100" aria-label="Escala do atleta">
+    <label for="head">Tamanho da cabeça <output id="head-value" for="head">100%</output></label>
+    <input id="head" type="range" min="75" max="130" value="100" aria-label="Tamanho da cabeça">
+    <button id="reset-shape" type="button">Restaurar proporções</button>
+   </section>
+  </aside>
+ </main>
+ <script type="module" src="/src/studio.js"></script>
+</body>
+</html>

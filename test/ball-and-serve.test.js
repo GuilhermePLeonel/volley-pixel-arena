@@ -43,6 +43,9 @@ test('o ponto final é marcado uma vez e a bola termina três quiques decrescent
  assert.deepEqual(g.rules.sets,[0,1]);
  assert.equal(g.ball.live,false);
  assert.equal(g.ball.y,.24);
+ assert.equal(g.ball.impact.ground,true);
+ assert.equal(g.ball.impact.y,1);
+ const firstImpact=g.ball.impact.time;
 
  const peaks=[];
  let peak=.24;
@@ -52,6 +55,7 @@ test('o ponto final é marcado uma vez e a bola termina três quiques decrescent
   else if(peak>.24){peaks.push(peak);peak=.24;}
  }
  assert.equal(peaks.length,3);
+ assert.ok(g.ball.impact.time>firstImpact);
  assert.ok(peaks[0]>peaks[1]&&peaks[1]>peaks[2]);
  assert.equal(g.ball.y,.24);
  assert.equal(g.ball.spin,0);
@@ -140,7 +144,7 @@ test('janela de potência inclui subida e descida sem interromper o salto',()=>{
  assert.ok(powered.some(sample=>sample.velocity<0));
  assert.ok(Math.abs(powered.at(-1).time-powered[0].time-.46)<frame*2);
  assert.notEqual(powered[0].x,powered.at(-1).x);
- assert.ok(Math.abs(highest-1.2*8.6**2/(2*16))<.001);
+ assert.ok(Math.abs(highest-1.38*8.6**2/(2*16))<.001);
  assert.equal(maxStill,0);
  assert.equal(p.y,0);
  assert.equal(g.inPowerWindow(),false);
@@ -214,7 +218,13 @@ test('dois acionamentos de salto lançam a bola e permitem um saque especial em 
  assert.equal(g.serveToss,false);
  assert.equal(g.serveFlight,true);
  assert.equal(g.flight.special,true);
- assert.equal(g.specialCutIn.kind,'serve');
- step(111);
+ assert.equal(p.hitHold.flight.kind,'serve');
+ const x=g.ball.x;
+ step(1);
+ assert.equal(g.ball.x,x);
+ assert.ok(p.hitHold);
+ step(30);
+ assert.notEqual(g.ball.x,x);
+ step(80);
  assert.equal(impacts[0].special,true);
 });

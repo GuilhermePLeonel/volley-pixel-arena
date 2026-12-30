@@ -1,6 +1,6 @@
 # VOLLEY RINO
 
-Protótipo de vôlei de quadra para navegador, com quadra 3D em perspectiva vista de cima e atrás do time e personagens e bola desenhados como sprites pixelados. É um MVP arcade: **não é uma simulação completa das regras FIVB**.
+Protótipo de vôlei de quadra para navegador, com quadra em perspectiva, atletas 3D articulados e bola 3D. A jogabilidade arcade usa regras simplificadas.
 
 ## Executar localmente
 
@@ -19,6 +19,12 @@ npm run preview
 ```
 
 O diretório `dist/` contém os arquivos estáticos. `npm run preview` serve esse build para conferência; use `npm run dev` durante a edição.
+
+### Estúdio 3D
+
+Com o servidor de desenvolvimento aberto, acesse [`/studio.html`](http://127.0.0.1:5173/studio.html). A página permite inspecionar os atletas por posição, conferir uniformes, testar as animações quadro a quadro e isolar a bola para ver o giro e os tipos de voo.
+
+Na prévia de atletas, mova com WASD ou com as setas e use o clique direito para testar o mergulho na direção do movimento. Use Shift + clique para posicionar a bola. Os controles de proporção afetam a prévia. Os modelos compartilhados ficam em `src/player-model.js` e `src/court-art.js`.
 
 ### Atualizar o código local
 
@@ -57,7 +63,7 @@ O destino de publicação deste repositório é o GitHub Pages.
 
 Escolha posição e dificuldade e inicie uma partida ou treino. Use WASD para mover em velocidade máxima em relação à câmera e Espaço para pular ou mergulhar como líbero. Mire com o mouse e clique com o botão esquerdo para tocar. Esc abre as opções da partida.
 
-A potência depende do momento do contato. No chão, uma bola enviada ao outro lado sai como largada. Durante a subida ou a descida do salto, sai uma cortada média. O contorno dourado marca a janela de força máxima. Ela começa 230 ms antes do ponto mais alto e termina 230 ms depois, enquanto o salto segue em movimento. Um salto com corrida de aproximação pode gerar uma cortada especial, com uma pausa cinematográfica, um retrato de ataque exclusivo do atleta e um rastro de fogo azul. O brilho dourado também indica o ápice do saque viagem.
+A potência depende do momento do contato. No chão, uma bola enviada ao outro lado sai como largada. Durante a subida ou a descida do salto, sai uma cortada média. O brilho dourado marca a janela de força máxima, dos 230 ms antes do ápice aos 230 ms depois. A cortada máxima do jogador pausa o rally por 0,4 s e deixa um rastro da largura da bola até o próximo contato. A corrida de aproximação pode transformar o ataque laranja em azul. O brilho dourado também indica o ápice do saque viagem.
 
 No seu saque, clique para sacar parado ou pressione Espaço para lançar a bola. Após lançar, mova-se e pressione Espaço novamente para saltar. Para o saque especial azul, salte de trás da linha de fundo, avance no ar e bata quando alcançar a bola com o contorno dourado. No celular, use LANÇAR, o analógico, PULAR e TOCAR.
 

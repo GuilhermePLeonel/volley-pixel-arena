@@ -56,6 +56,11 @@ test('cortadas médias, máximas e azuis cruzam em linha reta e caem na mira cor
   assert.equal(g.rules.points[team],1);
   assert.ok(Math.abs(g.ball.x-target.x)<1e-9);
   assert.ok(Math.abs(g.ball.z-target.z)<1e-9);
+  if(power===1){
+   assert.ok(Math.abs(g.flight.end.x-target.x)<1e-9);
+   assert.equal(g.flight.end.y,target.y);
+   assert.ok(Math.abs(g.flight.end.z-target.z)<1e-9);
+  }
  }
 });
 
@@ -83,29 +88,38 @@ function jumpAttack({run=false,moveAtBoundary=false,peak=true,x=-2,y=3.2,notify}
 test('só corrida de aproximação real seguida de acerto no ápice ativa a cortada especial',()=>{
  const strong=jumpAttack();
  assert.equal(strong.ball.comet,true);
- assert.equal(strong.specialCutIn,null);
- assert.equal(jumpAttack({run:true,peak:false}).specialCutIn,null);
- assert.equal(jumpAttack({run:true,moveAtBoundary:true}).specialCutIn,null);
+ assert.equal(strong.flight.special,false);
+ assert.equal(jumpAttack({run:true,peak:false}).controlled.hitHold,null);
+ assert.equal(jumpAttack({run:true,moveAtBoundary:true}).flight.special,false);
 
  const impacts=[];
  const special=jumpAttack({run:true,notify:(type,data)=>{if(type==='impact')impacts.push(data);}});
- const {ball,clock}=special;
- const initial={x:ball.x,y:ball.y,z:ball.z};
  assert.equal(special.flight.special,true);
- assert.ok(special.specialCutIn.duration>0&&special.specialCutIn.duration<=3);
- assert.ok(Math.hypot(ball.vx,ball.vy,ball.vz)>Math.hypot(strong.ball.vx,strong.ball.vy,strong.ball.vz));
- assert.equal(special.userTouch(),false);
- let frames=0;
- while(special.specialCutIn&&frames++<181){
-  special.update(frame);
-  assert.deepEqual({x:ball.x,y:ball.y,z:ball.z},initial);
-  assert.equal(special.clock,clock);
+ assert.ok(Math.hypot(special.ball.vx,special.ball.vy,special.ball.vz)>Math.hypot(strong.ball.vx,strong.ball.vy,strong.ball.vz));
+ for(const shot of [strong,special]){
+  const {ball,clock}=shot;
+  const initial=[ball.x,ball.y,ball.z,ball.angle,ball.spin];
+  const p=shot.controlled,height=p.y;
+  assert.equal(p.hitHold.remaining,.4);
+  assert.equal(p.hitHold.flight,shot.flight);
+  assert.equal(ball.impact.ground,false);
+  assert.ok(ball.impact.strength>=.24&&ball.impact.time===clock);
+  assert.equal(shot.userTouch(),false);
+  for(let i=0;i<24;i++){
+   assert.ok(p.hitHold);
+   shot.update(frame);
+   assert.equal(p.y,height);
+   assert.equal(p.actionTime,.55);
+   assert.ok(shot.clock>clock);
+   assert.deepEqual([ball.x,ball.y,ball.z,ball.angle,ball.spin],initial);
+  }
+  assert.equal(p.hitHold,null);
+  shot.update(frame);
+  assert.ok(p.y<height);
+  assert.notEqual(ball.x,initial[0]);
  }
- assert.equal(special.specialCutIn,null);
  assert.equal(impacts.length,1);
  assert.equal(impacts[0].special,true);
- special.update(frame);
- assert.notEqual(ball.x,initial.x);
 });
 
 test('rede segura jogadores e bots em seus lados, inclusive durante o bloqueio',()=>{
@@ -141,10 +155,15 @@ test('rival pode lançar cometa mais rápido na janela alta sem congelar a parti
  try{Math.random=()=>.07;assert.ok(g.aiHit(rival));}
  finally{Math.random=random;}
  assert.equal(g.flight.special,true);
- assert.equal(g.specialCutIn,null);
+ assert.ok(rival.hitHold);
+ assert.equal(g.controlled.hitHold,null);
  assert.equal(impacts[0].special,true);
  assert.ok(Math.hypot(g.ball.vx,g.ball.vy,g.ball.vz)>MAX_SPIKE_SPEED);
- const x=g.ball.x;
+ const x=g.ball.x,z=g.controlled.z;
+ g.keys={d:true};
  g.update(frame);
+ assert.equal(g.ball.x,x);
+ assert.notEqual(g.controlled.z,z);
+ for(let i=0;i<24;i++)g.update(frame);
  assert.notEqual(g.ball.x,x);
 });

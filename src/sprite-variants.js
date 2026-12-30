@@ -37,27 +37,23 @@ export function variantTexture(source, skin, whiteJersey){
  return canvas;
 }
 
-const uniformShoulders=[28,28,27,27,31,31,30,30,28,28,25,25];
-
-export function teamUniform(source, team, {libero=false, whiteBase=false}={}){
- const frameSize=80;
+export function crowdUniforms(source, team, whiteColumns){
  const canvas=document.createElement('canvas');
- canvas.width=canvas.height=frameSize*12;
+ canvas.width=source.width;canvas.height=source.height;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  ctx.imageSmoothingEnabled=false;
  ctx.drawImage(source,0,0,canvas.width,canvas.height);
  const image=ctx.getImageData(0,0,canvas.width,canvas.height);
- const primary=hexChannels(libero?'#e9ece2':team.primary);
- const secondary=hexChannels(libero?team.primary:team.secondary);
+ const primary=hexChannels(team.id==='financas'?team.secondary:team.primary);
+ const secondary=hexChannels(team.id==='financas'?team.primary:team.secondary);
  const pixels=image.data;
- for(const [row,shoulders] of uniformShoulders.entries()){
-  for(let column=0;column<12;column++){
-   const cropWidth=row>=10&&column>=3&&column<=8?48:frameSize;
-   const x=column*frameSize;
+ for(const [row,shoulders] of [28,30].entries()){
+  for(let column=0;column<canvas.width/80;column++){
+   const x=column*80;
    for(let localY=shoulders+1;localY<62;localY++){
-    const start=((row*frameSize+localY)*canvas.width+x)*4;
-    const end=start+cropWidth*4;
-    const recolorWhite=whiteBase&&localY<55;
+    const start=((row*80+localY)*canvas.width+x)*4;
+    const end=start+80*4;
+    const recolorWhite=whiteColumns.has(column)&&localY<55;
     for(let i=start;i<end;i+=4){
      if(!pixels[i+3])continue;
      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];

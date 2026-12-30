@@ -1,0 +1,272 @@
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {athleteById} from './roster.js';
+
+import {faceFor} from './faces.js';
+
+const sphere=new THREE.SphereGeometry(1,20,13);
+const shoes=new RoundedBoxGeometry(1,1,1,1,.21);
+const modelScale=.79;
+const trunkGeometry=new THREE.LatheGeometry([
+ [0,-1],[.68,-1],[.84,-.97],[.95,-.86],[1,-.68],[1,.63],[.97,.79],
+ [.87,.94],[.72,1],[0,1],
+].map(([radius,y])=>new THREE.Vector2(radius,y)),24);
+const headGeometry=new THREE.LatheGeometry([
+ [0,-1],[.59,-1],[.78,-.96],[.90,-.84],[.95,-.65],
+ [1,.47],[.99,.67],[.91,.85],[.77,.96],[.61,1],[0,1],
+].map(([radius,y])=>new THREE.Vector2(radius,y)),32).rotateY(-Math.PI/2);
+const headUV=headGeometry.attributes.uv;
+for(let i=0;i<headUV.count;i++)headUV.setY(i,(headGeometry.attributes.position.getY(i)+1)*.5);
+const tones=new THREE.DataTexture(new Uint8Array([54,144,250]),3,1,THREE.RedFormat);
+tones.minFilter=tones.magFilter=THREE.NearestFilter;
+tones.needsUpdate=true;
+const ink=new THREE.Color(0x222437);
+
+function toonMaterial(part,kit,map=null){
+ const material=new THREE.MeshToonMaterial({gradientMap:tones,map,toneMapped:false});
+ material.customProgramCacheKey=()=>`player-toon-${part}`;
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,kit);
+  shader.vertexShader='varying vec3 kitPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\nkitPosition = position;');
+  shader.fragmentShader=`
+   varying vec3 kitPosition;
+   uniform vec3 kitPrimary, kitTrim, kitShorts;
+   #define KIT_PART ${part}
+  `+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   #if KIT_PART == 1
+    float collar = step(.72, kitPosition.y);
+    float sidePanel = step(.70, abs(kitPosition.x));
+    float waist = step(-.40, kitPosition.y);
+    vec3 jersey = mix(kitPrimary, kitTrim, max(collar, sidePanel)*.83);
+    diffuseColor.rgb *= mix(kitShorts, jersey, waist);
+   #elif KIT_PART == 2
+    vec3 sole = mix(kitShorts, vec3(.85,.89,.95), step(-.40, kitPosition.y));
+    vec3 shoe = mix(kitPrimary, kitTrim, step(.21, kitPosition.z));
+    diffuseColor.rgb *= mix(sole, shoe, step(-.25, kitPosition.y));
+   #endif
+  `).replace('#include <opaque_fragment>',`
+   float line = smoothstep(.13, .29, dot(normalize(vViewPosition), normal));
+   outgoingLight = mix(outgoingLight * .34, outgoingLight, line);
+   #include <opaque_fragment>
+  `);
+ };
+ return material;
+}
+const mix=THREE.MathUtils.lerp;
+const unit=t=>THREE.MathUtils.clamp(t,0,1);
+const smooth=t=>t*t*(3-2*t);
+
+// Torso height/lean/twist, then the positions of the hands and feet.
+const pose=(body,left,right,leftFoot=[-.20,.105,.05],rightFoot=[.20,.105,-.06])=>
+ [...body,...left,...right,...leftFoot,...rightFoot];
+const ready=pose([.65,.13,0],[-.47,-.04,.15],[.47,-.04,.15]);
+const plant=pose([.45,.43,-.22],[-.54,-.17,-.55],[.56,-.14,-.58],[-.27,.105,.14],[.27,.105,-.19]);
+const rise=pose([.79,-.17,0],[-.52,1.14,.38],[.52,1.14,.38],[-.23,.01,-.26],[.23,.01,-.26]);
+const load=pose([.75,-.36,-.61],[-.56,.98,.55],[.67,.78,-.71],[-.33,.29,.18],[.33,.48,-.47]);
+const strike=pose([.85,.14,.49],[-.55,-.25,.24],[.39,1.41,.62],[-.25,-.15,.37],[.21,.15,-.38]);
+const fold=pose([.57,.83,.71],[-.48,-.25,-.12],[.10,-.47,.96],[-.26,.35,.46],[.28,.54,-.31]);
+const land=pose([.46,.38,0],[-.56,-.17,.24],[.56,-.17,.24],[-.29,.105,.15],[.29,.105,-.10]);
+const dig=pose([.43,.40,0],[-.16,-.19,.66],[.16,-.19,.66],[-.31,.105,.18],[.31,.105,-.13]);
+const digLift=pose([.56,.34,0],[-.14,-.03,.80],[.14,-.03,.80],[-.28,.105,.16],[.28,.105,-.10]);
+const setReady=pose([.61,-.08,0],[-.31,.70,.46],[.31,.70,.46]);
+const setRelease=pose([.75,-.12,0],[-.33,1.13,.48],[.33,1.13,.48]);
+const wall=pose([.79,.19,0],[-.43,1.33,.50],[.43,1.33,.50],[-.28,-.11,-.13],[.28,-.11,-.13]);
+const serveHold=pose([.67,-.06,-.14],[-.32,.07,.48],[.42,-.17,-.31]);
+const toss=pose([.73,-.14,-.40],[-.34,1.02,.43],[.54,.50,-.46]);
+const dive=pose([.32,1.16,0],[-.24,.20,.74],[.24,.20,.74],[-.26,.24,-.82],[.28,.29,-.72]);
+const recoil=pose([.49,-.68,.27],[-.66,.03,-.07],[.66,.21,.09]);
+const jumpMotion=[[0,plant],[.18,rise],[.49,load],[.66,load],[.86,ready],[1,land],[1.15,ready]];
+const spikeMotion=[[0,strike],[.23,fold],[.73,land],[1,ready]];
+const serveMotion=[[0,strike],[.24,fold],[.68,serveHold],[1,ready]];
+const passMotion=[[0,dig],[.24,digLift],[.58,dig],[1,ready]];
+const setMotion=[[0,setReady],[.24,setRelease],[.57,setReady],[1,ready]];
+const blockMotion=[[0,plant],[.19,rise],[.36,wall],[.62,wall],[.91,setReady],[1,land],[1.15,ready]];
+const blockContact=[[0,wall],[.39,wall],[.78,setReady],[1,ready]];
+const diveMotion=[[0,dig],[.27,dive],[.57,dive],[1,ready]];
+const tossMotion=[[0,serveHold],[.62,toss],[1,ready]];
+// Hands follow the torso, shoes are in ground space. Stagger their inertia.
+const tossed=pose([.55,-1.04,-.45],[-.87,.53,.45],[.6,-.31,.64],[-.31,.42,.96],[.53,.18,.48]);
+const flail=pose([.48,-1.83,.38],[-.61,.26,.59],[.91,.52,.32],[-.49,1.23,.59],[.27,.62,1.01]);
+const down=pose([.29,-1.56,0],[-.78,.22,-.16],[.69,-.19,-.16],[-.4,.12,.9],[.32,.12,.72]);
+const bounce=pose([.39,-1.42,-.08],[-.8,.16,.03],[.72,-.14,.19],[-.43,.48,.81],[.29,.28,.73]);
+const recoilMotion=[[0,recoil],[.45,tossed],[.77,flail],[1,down],[1.11,bounce],[1.24,down],
+ [1.72,down],[1.86,land],[2,ready]];
+
+function sample(frames,time,out){
+ const next=frames.findIndex(([at])=>at>time);
+ if(next<1){out.set(frames[next===0?0:frames.length-1][1]);return;}
+ const [start,a]=frames[next-1],[end,b]=frames[next];
+ const before=frames[next-2],after=frames[next+1],duration=end-start;
+ const t=(time-start)/duration,h=smooth(t);
+ for(let i=0;i<out.length;i++){
+  const slope=(b[i]-a[i])/duration;
+  const left=before?velocity((a[i]-before[1][i])/(start-before[0]),slope):0;
+  const right=after?velocity(slope,(after[1][i]-b[i])/(after[0]-end)):0;
+  out[i]=mix(a[i],b[i],h)+duration*t*(1-t)*(left*(1-t)-right*t);
+ }
+}
+
+const velocity=(a,b)=>a*b>0?2*a*b/(a+b):0;
+
+function shape(parent,geometry,material,x,y,z){
+ const mesh=new THREE.Mesh(geometry,material);
+ mesh.scale.set(x,y,z);
+ parent.add(mesh);
+ return mesh;
+}
+
+export class PlayerModel {
+ constructor(){
+  this.root=new THREE.Group();
+  this.root.scale.setScalar(modelScale);
+  this.kit={
+   kitPrimary:{value:new THREE.Color()},
+   kitTrim:{value:new THREE.Color()},
+   kitShorts:{value:new THREE.Color()},
+  };
+  const skin=toonMaterial(0,this.kit);
+  const head=toonMaterial(0,this.kit,faceFor('joao').texture);
+  const uniform=toonMaterial(1,this.kit);
+  const shoe=toonMaterial(2,this.kit);
+  this.skin=skin;
+  this.body=new THREE.Group();
+  this.root.add(this.body);
+  this.trunk=shape(this.body,trunkGeometry,uniform,.255,.333,.205);
+  this.headPivot=new THREE.Group();
+  this.headPivot.position.y=.86;
+  this.body.add(this.headPivot);
+  this.head=shape(this.headPivot,headGeometry,head,.31,.324,.277);
+  this.hair=shape(this.head,sphere,toonMaterial(0,this.kit),1,1,1);
+  this.hair.visible=false;
+  this.ears=[-1,1].map(side=>{
+   const ear=shape(this.headPivot,sphere,skin,.044,.066,.050);
+   ear.position.set(side*.30,-.035,-.038);
+   return ear;
+  });
+  this.hands=[-1,1].map(()=>shape(this.body,sphere,skin,.142,.142,.142));
+  this.feet=[-1,1].map(()=>shape(this.root,shoes,shoe,.268,.187,.34));
+  this.pose=new Float32Array(ready);
+  this.target=new Float32Array(ready);
+  this.impact=new THREE.Vector3();
+  this.reach=new THREE.Vector3();
+  this.airborne=false;
+  this.launchSpeed=8;
+ }
+ setUniform(team,athleteId,libero){
+  if(this.team===team&&this.athleteId===athleteId&&this.libero===libero)return;
+  this.team=team;
+  this.athleteId=athleteId;
+  this.libero=libero;
+  this.kit.kitPrimary.value.set(libero?'#eef4ff':team.primary);
+  this.kit.kitTrim.value.set(libero?team.primary:team.secondary);
+  this.kit.kitShorts.value.set(team.secondary).lerp(ink,.64);
+  const tone=athleteById(athleteId)?.skin??'#c88c64';
+  this.skin.color.set(tone);
+  const face=faceFor(athleteId);
+  this.head.material.map=face.texture;
+  this.hair.visible=!!face.geometry;
+  if(face.geometry)this.hair.geometry=face.geometry;
+  this.hair.material.color.set(face.hair);
+ }
+ update(p,{dt,time,flight,clock,warmup=false,frozenHit=false}){
+  const airborne=p.y>.025;
+  if(airborne&&!this.airborne)this.launchSpeed=Math.max(1,p.vy);
+  this.airborne=airborne;
+  const action=p.actionTime>0?p.actionPose:null;
+  const justHit=flight?.playerId===p.id&&clock-flight.started<.56;
+  const attacking=action==='attack'&&justHit&&flight.kind==='attack';
+  const serving=action==='serve';
+  const blocking=action==='block'||airborne&&Math.abs(p.x)<1.58&&flight?.team!==p.team&&flight?.kind==='attack';
+  const jump=p.jumpProgress??unit((this.launchSpeed-p.vy)/(2*this.launchSpeed));
+  let facing=warmup||p.dive?p.facing:p.team?Math.PI:0;
+  if((attacking||serving)&&justHit)facing=Math.atan2(flight.target.z-p.z,flight.target.x-p.x);
+  else if(p.action==='run'&&!action&&!airborne&&p.jumpProgress==null)facing=p.facing;
+  if(p.recoil)facing=p.recoil.facing;
+  const turn=Math.PI/2-facing-this.root.rotation.y;
+  this.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(frozenHit?1:1-Math.exp(-dt*15));
+
+  const t=unit(1-p.actionTime/.55),target=this.target;
+  if(p.recoil)sample(recoilMotion,p.recoil.progress+p.recoil.groundTime,target);
+  else if(attacking)sample(spikeMotion,t,target);
+  else if(serving)sample(serveMotion,t,target);
+  else if(action==='pass')sample(passMotion,t,target);
+  else if(action==='set')sample(p.action==='Lançamento'?tossMotion:setMotion,p.action==='Lançamento'?unit(1-p.actionTime/.35):t,target);
+  else if(action==='dive')sample(diveMotion,t,target);
+  else if(blocking&&justHit&&flight.kind==='block')sample(blockContact,t,target);
+  else if(airborne||p.jumpProgress!=null)sample(blocking?blockMotion:jumpMotion,jump,target);
+  else if(p.action==='serve-ready')target.set(serveHold);
+  else if(p.action==='run'){
+   const stride=Math.sin(p.anim*3.7);
+   target.set(ready);
+   target[0]+=.05*Math.abs(stride);
+   target[1]=.27;
+   target[2]=.19*stride;
+   target[4]=-.10+.26*stride;target[5]=.10-.58*stride;
+   target[7]=-.10-.26*stride;target[8]=.10+.58*stride;
+   target[10]=.105+.34*Math.max(0,stride);target[11]=.57*stride;
+   target[13]=.105+.34*Math.max(0,-stride);target[14]=-.57*stride;
+  }else{
+   target.set(ready);
+   target[0]+=.019*Math.sin(time*4+p.id);
+  }
+  const snap=(attacking||serving)&&t<.11;
+  const blend=frozenHit?1:1-Math.exp(-dt*(snap?58:27));
+  for(let i=0;i<target.length;i++)this.pose[i]=mix(this.pose[i],target[i],blend);
+  const [height,lean,twist]=this.pose;
+  this.body.position.y=height+.048;
+  this.body.rotation.set(lean,twist,-twist*.24);
+  const compression=unit((.65-height)*3+Math.max(0,lean)*.32);
+  const stretch=unit((height-.65)*5);
+  this.trunk.scale.set(.255*(1+.17*compression-.07*stretch),.333*(1-.25*compression+.16*stretch),.205);
+  this.headPivot.position.y=.86-.085*compression+.060*stretch;
+  this.headPivot.rotation.set(-lean*.36,-twist*.24,twist*.16);
+  if(p.recoil){
+   const {progress,groundTime}=p.recoil;
+   const limp=smooth(unit(progress*2))*(1-smooth(unit((groundTime-.72)/.24)));
+   this.headPivot.rotation.set(.12*limp,limp*(.58+.22*Math.sin(progress*12)),.28*limp);
+  }
+  this.hands[0].position.fromArray(this.pose,3);
+  this.hands[1].position.fromArray(this.pose,6);
+  for(const [index,foot] of this.feet.entries()){
+   foot.position.fromArray(this.pose,9+3*index);
+   foot.position.x+=(index?1:-1)*(.022+.035*compression);
+   foot.rotation.set(airborne?-.50*foot.position.z+lean*.28:0,index?.18:-.18,0);
+   foot.scale.z=.34*(1+.37*Math.abs(foot.position.z));
+  }
+  if((attacking||serving)&&justHit&&t<.24){
+   const ball=this.impact.copy(flight.origin);
+   this.body.worldToLocal(ball);
+   const reach=ball.clampLength(0,1.58/modelScale);
+   this.hands[1].position.lerp(reach,(1-smooth(t/.24))*.97);
+  }
+  if(p.dive){
+   const {dx,dz,contact,elapsed}=p.dive;
+   const weight=smooth(unit(elapsed/.12))*(1-smooth(unit((elapsed-.35)/.24)));
+   if(contact&&elapsed-contact.elapsed<.12)this.reach.set(contact.x,Math.max(.15,contact.y-.17),contact.z);
+   else this.reach.set(p.x+dx*.67,.25,p.z+dz*.67);
+   this.body.worldToLocal(this.reach);
+   this.hands.forEach((hand,index)=>{
+    this.impact.copy(this.reach).x+=index?.14:-.14;
+    hand.position.lerp(this.impact,weight);
+   });
+  }
+  for(const [index,hand] of this.hands.entries()){
+   const position=hand.position,torso=this.trunk.scale;
+   const vertical=Math.max(0,Math.abs(position.y)-torso.y*.74)/.24;
+   const clearance=Math.sqrt(Math.max(0,1-vertical*vertical));
+   const horizontal=Math.hypot(position.x/(torso.x+.18),position.z/(torso.z+.18));
+   if(horizontal<clearance){
+    if(horizontal<.001)position.x=(index?1:-1)*clearance*(torso.x+.18);
+    else{
+     position.x*=clearance/horizontal;
+     position.z*=clearance/horizontal;
+    }
+   }
+   const reach=unit((position.length()-.55)*1.25);
+   hand.rotation.x=position.z*.42;
+   hand.scale.set(.141*(1-.12*reach),.141*(1+.37*reach),.141);
+  }
+ }
+}

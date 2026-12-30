@@ -53,7 +53,7 @@ test('nas cinco posições de ataque, o líbero passa e o levantador entrega a b
   assert.equal(game.rules.touches,1);
   assert.equal(game.userTouch(),false);
   advanceUntil(game,g=>g.flight?.kind==='set');
-  assert.ok(game.flight.started-pass.started>1.5);
+  assert.ok(Math.abs(game.flight.started-pass.started-1.38)<step);
   assert.equal(game.rules.touches,2);
   assert.equal(game.setTarget.playerId,p.id);
   advanceUntil(game,g=>g.stage==='feed'&&g.ball.vy<0&&g.ball.y<=3.35&&Math.hypot(g.ball.x-p.x,g.ball.z-p.z)<=1.15);
