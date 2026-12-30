@@ -314,7 +314,7 @@ function chargedRally(){
 }
 
 test('Praia desktop limita a altura pela carga e preserva a carga simultânea de ataque',()=>{
- for(const [hold,height] of [[0,.82],[.225,2.285],[.45,3.75],[1,3.75]]){
+ for(const [hold,height] of [[0,.82],[.30,2.285],[.60,3.75],[1,3.75]]){
   const g=chargedRally(),p=g.controlled;
   g.beginCharge('jump');
   g.beginCharge('attack');
@@ -368,7 +368,7 @@ test('Saque desktop permite carregar salto e golpe juntos após lançar para fre
  assert.ok(g.ball.vy>8.9);
  g.beginCharge('attack');
  g.beginCharge('jump');
- tick(g,27);
+ tick(g,36);
  g.releaseCharge('jump');
  g.keys.w=true;
  tick(g,31);

@@ -3,7 +3,7 @@ import {Game} from './game.js';
 import {BEACH_LENGTH,BEACH_WIDTH,PLAYER_JUMP_GRAVITY,BALL_GRAVITY,clamp,clampPlayerX,dist,launch} from './physics.js';
 
 
-const chargeTime={jump:.45,attack:.48};
+const chargeTime={jump:.60,attack:.48};
 const airborne=p=>p.y>0||p.vy!==0;
 const side=team=>team?1:-1;
 const partner=(game,p)=>game.players[p.team*6+1-p.index];
