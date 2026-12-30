@@ -1,3 +1,4 @@
+import {celMaterial} from './cel-material.js';
 import {BALL_RADIUS} from './physics.js';
 import * as THREE from 'three';
 
@@ -39,7 +40,7 @@ export function makeBall(){
  map.colorSpace=THREE.SRGBColorSpace;
  map.anisotropy=2;
  return new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS,32,24),
-  new THREE.MeshStandardMaterial({map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.19,roughness:.64}));
+  celMaterial(map));
 }
 
 const up=new THREE.Vector3(0,1,0);

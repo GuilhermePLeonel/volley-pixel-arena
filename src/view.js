@@ -75,7 +75,7 @@ export class View{
   this.renderer=new THREE.WebGLRenderer({antialias:true});
   this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
   this.renderer.shadowMap.enabled=true;
-  this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  this.renderer.shadowMap.type=THREE.BasicShadowMap;
   host.appendChild(this.renderer.domElement);
   this.scene.add(new THREE.HemisphereLight(0xf5f3ef,0x574132,2));
   const light=new THREE.DirectionalLight(0xfff2df,2.3);

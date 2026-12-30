@@ -1,3 +1,4 @@
+import {celMaterial} from './cel-material.js';
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {athleteById} from './roster.js';
@@ -17,15 +18,14 @@ const headGeometry=new THREE.LatheGeometry([
 ].map(([radius,y])=>new THREE.Vector2(radius,y)),32).rotateY(-Math.PI/2);
 const headUV=headGeometry.attributes.uv;
 for(let i=0;i<headUV.count;i++)headUV.setY(i,(headGeometry.attributes.position.getY(i)+1)*.5);
-const tones=new THREE.DataTexture(new Uint8Array([54,144,250]),3,1,THREE.RedFormat);
-tones.minFilter=tones.magFilter=THREE.NearestFilter;
-tones.needsUpdate=true;
 const ink=new THREE.Color(0x222437);
 
 function toonMaterial(part,kit,map=null){
- const material=new THREE.MeshToonMaterial({gradientMap:tones,map,toneMapped:false});
+ const material=celMaterial(map);
+ const shade=material.onBeforeCompile;
  material.customProgramCacheKey=()=>`player-toon-${part}`;
  material.onBeforeCompile=shader=>{
+  shade(shader);
   Object.assign(shader.uniforms,kit);
   shader.vertexShader='varying vec3 kitPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\nkitPosition = position;');
@@ -46,10 +46,6 @@ function toonMaterial(part,kit,map=null){
     vec3 shoe = mix(kitPrimary, kitTrim, step(.21, kitPosition.z));
     diffuseColor.rgb *= mix(sole, shoe, step(-.25, kitPosition.y));
    #endif
-  `).replace('#include <opaque_fragment>',`
-   float line = smoothstep(.13, .29, dot(normalize(vViewPosition), normal));
-   outgoingLight = mix(outgoingLight * .34, outgoingLight, line);
-   #include <opaque_fragment>
   `);
  };
  return material;

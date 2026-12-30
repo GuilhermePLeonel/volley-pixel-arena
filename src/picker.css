@@ -29,7 +29,7 @@
 #confirmPlayer:hover{background:#ffad66;color:black}
 .playerStage{display:flex;align-items:center;flex-direction:column;justify-content:center;isolation:isolate;background:repeating-linear-gradient(125deg,transparent 0 8px,#ff8a1809 8px 10px),radial-gradient(ellipse at 50% 47%,#a34a1c,#381d12 58%,#201917);padding:8px 0 23px}
 #figure{position:relative;flex:1;width:100%;display:grid;place-items:center;min-height:185px;font-size:12px}
-#figure:before{content:'';position:absolute;bottom:5%;width:44%;height:6%;border-radius:50%;box-shadow:0 0 20px #ff89354a;border:1px solid #ffa45e8c;background:#190f0c99;z-index:-1}
+#figure:before{content:'';position:absolute;bottom:5%;width:44%;height:6%;border-radius:50%;border:1px solid #ffa45e8c;background:#190f0c99;z-index:-1}
 #figure canvas{position:absolute;inset:0;width:100%;height:100%}
 .playerStage small{margin-top:8px;color:#ffb471;letter-spacing:.14em;font-weight:bold;font-size:10px}
 @media(max-width:800px){
