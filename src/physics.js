@@ -2,6 +2,17 @@ export const BEACH_LENGTH=20, BEACH_WIDTH=10;
 export const BALL_RADIUS=.264;
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+export const DIVE_DISTANCE=3.45;
+// Only bridge the distance beyond the athlete's torso and extended hands.
+export function diveAssist(x,z,dx,dz){
+ const along=clamp(x*dx+z*dz,0,.67);
+ const gapX=x-along*dx,gapZ=z-along*dz;
+ const gap=Math.hypot(gapX,gapZ);
+ const radius=BALL_RADIUS+.14;
+ if(gap<=radius)return null;
+ const fraction=1-radius/gap;
+ return {x:gapX*fraction,z:gapZ*fraction};
+}
 export const MAX_SPIKE_SPEED=20;
 export const JUMP_HEIGHT_SCALE=1.38;
 // Scaling both launch speed and gravity changes height without changing jump timing.

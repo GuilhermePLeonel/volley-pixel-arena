@@ -1,4 +1,4 @@
-import {BEACH_LENGTH,BEACH_WIDTH,BALL_RADIUS,BALL_GRAVITY,clamp,clampPlayerX,dist,floorContactTime,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED,PLAYER_JUMP_SPEED as playerJumpSpeed,PLAYER_JUMP_GRAVITY as jumpGravity} from './physics.js';
+import {DIVE_DISTANCE,diveAssist,BEACH_LENGTH,BEACH_WIDTH,BALL_RADIUS,BALL_GRAVITY,clamp,clampPlayerX,dist,floorContactTime,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED,PLAYER_JUMP_SPEED as playerJumpSpeed,PLAYER_JUMP_GRAVITY as jumpGravity} from './physics.js';
 import {Rules} from './rules.js';
 import {makePlayers,updateAI,chooseAIAttackTarget} from './ai.js';
 import {attackOption,isFront,legalReception,officialZone,orient,receptionFormation,rotations,serverIndex,servingFormation,settingZone} from './tactics.js';
@@ -21,7 +21,6 @@ const serveAimArc=10;
 const recoilDistance=4.4;
 const recoilFlight=.6;
 const recoilDuration=recoilFlight+1;
-const diveDistance=3.45;
 const diveSlide=.34;
 const diveDuration=.59;
 const spinByTouch={serve:2.5,attack:3.8,block:2.8,set:1.6,pass:1.7};
@@ -547,10 +546,10 @@ export class Game{
      !this.ball.live||this.serveToss||p.inactive||p.hitHold||p.recoil||p.dive||p.y>.03||p.vy!==0)return false;
   const movement=this.movementIntent();
   const dx=movement?.x??Math.cos(p.facing),dz=movement?.z??Math.sin(p.facing);
-  p.dive={x:p.x,z:p.z,dx,dz,elapsed:0,saved:false,
-   targetX:clampPlayerX(p.x+dx*diveDistance,p.team,this.halfLength,this.runoff),targetZ:clamp(p.z+dz*diveDistance,-5.6,5.6)};
+  p.dive={x:p.x,z:p.z,dx,dz,elapsed:0,progress:0,saved:false,roll:Math.random()<.5,
+   targetX:clampPlayerX(p.x+dx*DIVE_DISTANCE,p.team,this.halfLength,this.runoff),targetZ:clamp(p.z+dz*DIVE_DISTANCE,-5.6,5.6)};
   Object.assign(p,{attackJump:false,jumpProgress:null,runUp:0,runningTakeoff:false,
-   facing:Math.atan2(dz,dx),action:'Mergulho',actionPose:'dive',actionTime:.55});
+   facing:Math.atan2(dz,dx),action:p.dive.roll?'Rolamento':'Mergulho',actionPose:'dive',actionTime:.55});
   this.touchAiming=false;
   return true;
  }
@@ -559,9 +558,18 @@ export class Game{
   // A dive started during the impact pause reaches full extension before release.
   if(this.ballHold&&this.flight.kind==='attack'&&!dive.saved&&dive.elapsed>=.24)return;
   dive.elapsed=Math.min(diveDuration,dive.elapsed+dt);
+  dive.progress=dive.elapsed/diveDuration;
   const travel=1-(1-clamp(dive.elapsed/diveSlide,0,1))**2;
   player.x=dive.x+(dive.targetX-dive.x)*travel;
   player.z=dive.z+(dive.targetZ-dive.z)*travel;
+  // Blend a marginal save back onto the original path, never retarget the dive.
+  if(dive.assist){
+   const {x,z,elapsed}=dive.assist;
+   const t=clamp((dive.elapsed-elapsed)/Math.min(.22,diveDuration-elapsed),0,1);
+   const weight=1-t*t*(3-2*t);
+   player.x=clampPlayerX(player.x+x*weight,player.team,this.halfLength,this.runoff);
+   player.z=clamp(player.z+z*weight,-5.6,5.6);
+  }
   player.y=.21*Math.sin(Math.PI*dive.elapsed/diveDuration);
   player.actionPose='dive';
   player.actionTime=.55*(1-dive.elapsed/diveDuration);
@@ -579,28 +587,25 @@ export class Game{
   if(this.contact(p,target,.38,false,null,touches===2?2:0,setPlan)){
    dive.saved=true;
    p.hitHold={remaining:attackHitStopDuration,flight:this.flight,dive};
-   // Close the gap to the hands without crossing the net or restarting the slide.
-   const dx=b.x-p.x,dz=b.z-p.z,d=Math.hypot(dx,dz);
-   if(d>.001){
-    dive.dx=dx/d;dive.dz=dz/d;
-    const shift=Math.max(0,d-.76);
-    p.x=clampPlayerX(p.x+shift*dive.dx,p.team,this.halfLength,this.runoff);
-    p.z=clamp(p.z+shift*dive.dz,-5.6,5.6);
-    p.facing=Math.atan2(dz,dx);
+   const offset=diveAssist(b.x-p.x,b.z-p.z,dive.dx,dive.dz);
+   if(offset){
+    const nextX=clampPlayerX(p.x+offset.x,p.team,this.halfLength,this.runoff);
+    const nextZ=clamp(p.z+offset.z,-5.6,5.6);
+    dive.assist={x:nextX-p.x,z:nextZ-p.z,elapsed:dive.elapsed};
+    p.x=nextX;p.z=nextZ;
     if(p.recoil){
      p.recoil.dx+=p.recoil.x-p.x;
      p.recoil.dz+=p.recoil.z-p.z;
      p.recoil.x=p.x;p.recoil.z=p.z;
     }
    }
-   dive.x=dive.targetX=p.x;dive.z=dive.targetZ=p.z;
    dive.contact={x:b.x,y:b.y,z:b.z,elapsed:dive.elapsed};
    if(p.dive){
-    p.action='Mergulho';
+    p.action=dive.roll?'Rolamento':'Mergulho';
     p.actionPose='dive';
     p.actionTime=.55*(1-dive.elapsed/diveDuration);
    }
-   this.message='Defesa de mergulho · '+this.rules.touches+'º toque';
+   this.message=(dive.roll?'Defesa de rolamento · ':'Defesa de mergulho · ')+this.rules.touches+'º toque';
   }
  }
  special(){

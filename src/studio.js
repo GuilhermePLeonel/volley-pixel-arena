@@ -104,6 +104,7 @@ function chooseRole(next,demonstrate=true){
 function framing(){
  if(mode==='ball')return clip==='spin'?'ball':'court';
  if(clip==='idle')return 'portrait';
+ if(clip==='dive'||clip==='roll')return 'defense';
  return ['jump','block','attack','serve'].includes(clip)?'air':'court';
 }
 function resetCamera(){
@@ -111,10 +112,15 @@ function resetCamera(){
   ball:{target:1.08,position:[1.2,1.74,1.64],min:.69,max:6},
   portrait:{target:.86,position:[3.15,2.20,3.16],min:1.7,max:15},
   air:{target:2.45,position:[6.55,5.25,6.25],min:2.2,max:17},
+  defense:{target:.88,position:[6.5,4.5,7.6],min:2.2,max:17},
   court:{target:1.52,position:[5.5,4.15,5.4],min:2.2,max:17},
  };
  const view=views[framing()];
- const anchor=mode==='player'?origin:center;
+ const anchor=mode==='player'?{...origin}:center;
+ if(framing()==='defense'){
+  const end=preview.sample(preview.duration).player;
+  anchor.x=(anchor.x+end.x)/2;anchor.z=(anchor.z+end.z)/2;
+ }
  const [x,y,z]=view.position;
  orbit.target.set(anchor.x,view.target,anchor.z);
  camera.position.set(anchor.x+x,y,anchor.z+z);
@@ -139,7 +145,7 @@ function setMotion(next,{from=null,point=null}={}){
  $('time').value=0;
  for(const button of $('motions').children)button.setAttribute('aria-pressed',String(button.dataset.choice===clip));
  setPlaying(true);
- if(previousFraming!==framing())resetCamera();
+ if(previousFraming!==framing()||point)resetCamera();
 }
 function showMode(next){
  mode=next;
@@ -181,7 +187,7 @@ renderer.domElement.addEventListener('pointerdown',event=>{
   const facing=heading?Math.atan2(heading.z,heading.x):p.facing;
   const target=placedBall??{x:p.x+Math.cos(facing)*2.25,z:p.z+Math.sin(facing)*2.25};
   keys.clear();
-  setMotion('dive',{from:{x:p.x,z:p.z,facing},point:target});
+  setMotion(Math.random()<.5?'roll':'dive',{from:{x:p.x,z:p.z,facing},point:target});
  }else if(event.button===0&&event.shiftKey&&mode==='player'){
   placedBall=floorPoint(event);
  }

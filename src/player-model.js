@@ -98,6 +98,8 @@ const setMotion=[[0,setReady],[.24,setRelease],[.57,setReady],[1,ready]];
 const blockMotion=[[0,plant],[.19,rise],[.36,wall],[.62,wall],[.91,setReady],[1,land],[1.15,ready]];
 const blockContact=[[0,wall],[.39,wall],[.78,setReady],[1,ready]];
 const diveMotion=[[0,dig],[.27,dive],[.57,dive],[1,ready]];
+const tuck=pose([.53,.29,-.24],[-.39,.22,.34],[.42,.25,.34],[-.23,.24,.26],[.21,.29,.34]);
+const rollMotion=[[0,dig],[.24,dive],[.46,tuck],[.72,tuck],[.89,land],[1,ready]];
 const tossMotion=[[0,serveHold],[.62,toss],[1,ready]];
 // Hands follow the torso, feet are in ground space. Stagger their inertia.
 const tossed=pose([.55,-1.04,-.45],[-.87,.53,.45],[.6,-.31,.64],[-.31,.42,.96],[.53,.18,.48]);
@@ -167,7 +169,9 @@ export class PlayerModel {
   this.shinMaterial=toonMaterial(2,this.kit);
   this.skin=skin;
   this.body=new THREE.Group();
-  this.root.add(this.body);
+  this.rig=new THREE.Group();
+  this.root.add(this.rig);
+  this.rig.add(this.body);
   this.trunk=shape(this.body,trunkGeometry,uniform,.255,.333,.205);
   this.headPivot=new THREE.Group();
   this.headPivot.position.y=.626;
@@ -186,8 +190,8 @@ export class PlayerModel {
   const shorts=toonMaterial(3,this.kit);
   this.legs=[-1,1].map(()=>({
    foot:new THREE.Vector3(),
-   thigh:shape(this.root,legGeometry,shorts,.126,1,.128),
-   shin:shape(this.root,shinGeometry,this.shinMaterial,.091,1,.091),
+   thigh:shape(this.rig,legGeometry,shorts,.126,1,.128),
+   shin:shape(this.rig,shinGeometry,this.shinMaterial,.091,1,.091),
   }));
   this.hip=new THREE.Vector3();
   this.knee=new THREE.Vector3();
@@ -235,7 +239,10 @@ export class PlayerModel {
   this.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(frozenHit?1:1-Math.exp(-dt*(p.action==='run'?22:15)));
 
   const t=unit(1-p.actionTime/.55),target=this.target;
-  if(diveState?.contact&&frozenHit)target.set(dive);
+  const rolling=diveState?.roll||action==='roll';
+  const phase=diveState?.roll?diveState.progress:t;
+  if(rolling)sample(rollMotion,phase,target);
+  else if(diveState?.contact&&frozenHit)target.set(dive);
   else if(p.recoil)sample(recoilMotion,p.recoil.progress+p.recoil.groundTime,target);
   else if(p.blockShift!=null){
    target.set(wall);
@@ -310,6 +317,20 @@ export class PlayerModel {
    connect(thigh,knee,hip,this.axis);
    connect(shin,foot,knee,this.axis);
   }
+  // Rotate the tucked athlete around the hips in the local direction of travel.
+  this.rig.rotation.set(0,0,0);
+  this.rig.position.set(0,0,0);
+  if(rolling){
+   const angle=2*Math.PI*smooth(unit((phase-.31)/.62));
+   this.rig.rotation.set(angle,0,-.68*Math.sin(angle*.5),'ZXY');
+   const pivot=.74;
+   this.rig.position.set(0,-pivot,0).applyQuaternion(this.rig.quaternion);
+   this.rig.position.y+=pivot;
+   // Keep the crown above the sand as the shoulders roll over.
+   const head=this.axis.copy(this.headPivot.position).applyMatrix4(this.body.matrix)
+    .applyQuaternion(this.rig.quaternion).add(this.rig.position);
+   this.rig.position.y+=Math.max(0,.385-head.y-p.y/modelScale);
+  }
   if((attacking||serving)&&justHit&&t<.24){
    const ball=this.impact.copy(flight.origin);
    this.body.worldToLocal(ball);
@@ -318,7 +339,9 @@ export class PlayerModel {
   }
   if(diveState){
    const {dx,dz,contact,elapsed}=diveState;
-   const weight=contact&&elapsed-contact.elapsed<.12?1:smooth(unit(elapsed/.12))*(1-smooth(unit((elapsed-.35)/.24)));
+   const release=contact?smooth(unit(1-(elapsed-contact.elapsed)/.12)):0;
+   const weight=contact?release:smooth(unit(elapsed/.12))*(1-smooth(unit((elapsed-.35)/.24)))*
+    (rolling?1-smooth(unit((phase-.16)/.12)):1);
    if(contact&&elapsed-contact.elapsed<.12)this.reach.set(contact.x,Math.max(.15,contact.y-.17),contact.z);
    else this.reach.set(p.x+dx*.67,.25,p.z+dz*.67);
    this.body.worldToLocal(this.reach);

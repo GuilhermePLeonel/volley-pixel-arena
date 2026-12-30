@@ -180,7 +180,7 @@ export function updateAI(game,dt){
    const atAttackHeight=touches===2&&ball.y>2.36&&selection.target.t<.28;
    if((descending&&(touches<2||selection.target.t<.24))||emergency||atAttackHeight){
     const dive=touches===0&&ball.y<.95&&dist(chosen,ball)>.72;
-    if(game.aiHit(chosen)&&dive){chosen.actionPose='dive';chosen.actionTime=.55;}
+    if(game.aiHit(chosen)&&dive&&!chosen.recoil){chosen.actionPose=Math.random()<.5?'roll':'dive';chosen.actionTime=.55;}
    }
   }
  }

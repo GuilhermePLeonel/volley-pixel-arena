@@ -1,4 +1,4 @@
-import {BALL_GRAVITY, PLAYER_JUMP_GRAVITY, PLAYER_JUMP_SPEED, clamp, launch, shotDuration} from './physics.js';
+import {DIVE_DISTANCE,diveAssist,BALL_GRAVITY, PLAYER_JUMP_GRAVITY, PLAYER_JUMP_SPEED, clamp, launch, shotDuration} from './physics.js';
 
 export const playerClips={
  idle:{label:'Parado',duration:2},
@@ -10,6 +10,7 @@ export const playerClips={
  set:{label:'Levantamento',duration:1.9,contact:.48},
  serve:{label:'Saque viagem',duration:1.88,contact:.85,approach:.8},
  dive:{label:'Mergulho',duration:1.6,contact:.40},
+ roll:{label:'Rolamento',duration:1.6,contact:.40},
 };
 
 export const ballClips={
@@ -24,7 +25,6 @@ const unit=t=>clamp(t,0,1);
 const ease=t=>t*t*(3-2*t);
 const jumpDuration=2*PLAYER_JUMP_SPEED/PLAYER_JUMP_GRAVITY;
 const floor=.24;
-const diveReach=3.45;
 const point=(x,y,z)=>({x,y,z});
 const offset=(origin,x,y,z)=>point(origin.x+x,y,origin.z+z);
 
@@ -62,16 +62,17 @@ function divePreview(origin,target,useFacing){
   distance>.05?{x:dx/distance,z:dz/distance}:{x:1,z:0};
  const along=dx*direction.x+dz*direction.z;
  const side=dx*direction.z-dz*direction.x;
- const saved=along>=-.20&&Math.hypot(Math.max(0,along-diveReach-1.02),side)<=1.28;
- const extent=saved?Math.max(0,along-.76):diveReach;
- const landing=saved&&extent>0?offset(target,-direction.x*.76,0,-direction.z*.76):offset(origin,direction.x*extent,0,direction.z*extent);
+ const saved=along>=-.20&&Math.hypot(Math.max(0,along-DIVE_DISTANCE-1.02),side)<=1.28;
+ const extent=saved?clamp(along-.67,0,DIVE_DISTANCE):DIVE_DISTANCE;
+ const landing=offset(origin,direction.x*DIVE_DISTANCE,0,direction.z*DIVE_DISTANCE);
+ const assist=saved&&diveAssist(dx-direction.x*extent,dz-direction.z*extent,direction.x,direction.z);
  const source=offset(target,direction.x*.80,1.28,direction.z*.80);
  const contact=point(target.x,saved?.48:floor,target.z);
  const destination=saved?offset(target,-direction.x*1.90,1.24,-direction.z*1.90):
   offset(target,direction.x*.30,floor,direction.z*.30);
  const at=playerClips.dive.contact;
  const paths=[segment(source,contact,0,at),segment(contact,destination,at,saved?.87:.33)];
- return {landing,contact,paths,saved,facing:Math.atan2(direction.z,direction.x)};
+ return {landing,contact,paths,saved,assist,progress:extent/DIVE_DISTANCE,facing:Math.atan2(direction.z,direction.x)};
 }
 
 function actionPaths(clip,origin,contact,at){
@@ -102,7 +103,7 @@ function actionPaths(clip,origin,contact,at){
 
 export function playerPreview(clip,origin,diveTarget=offset(origin,2.25,0,.85),useFacing=false){
  const {duration,contact:at,approach=0}=playerClips[clip];
- const dive=clip==='dive'?divePreview(origin,diveTarget,useFacing):null;
+ const dive=clip==='dive'||clip==='roll'?divePreview(origin,diveTarget,useFacing):null;
  const contact=offset(origin,approach+(clip==='block'?.64:.49),
   clip==='pass'?.81:clip==='set'?1.47:clip==='block'?4.18:4.40,.18);
  const paths=dive?.paths??actionPaths(clip,origin,contact,at);
@@ -139,13 +140,19 @@ export function playerPreview(clip,origin,diveTarget=offset(origin,2.25,0,.85),u
     }
    }
    if(dive){
-    const slide=1-(1-unit(time/(at+.08)))**2;
+    const progress=unit((time-at)/.33);
+    const slide=time<at?dive.progress*ease(time/at):dive.progress+(1-dive.progress)*(1-(1-progress)**2);
     p.x+=(dive.landing.x-origin.x)*slide;
     p.z+=(dive.landing.z-origin.z)*slide;
-    p.y=.13*Math.sin(Math.PI*unit(time/.58));
+    if(dive.assist){
+     const weight=time<at?ease(unit((time-at+.06)/.06)):1-ease(progress);
+     p.x+=dive.assist.x*weight;
+     p.z+=dive.assist.z*weight;
+    }
+    p.y=.13*Math.sin(Math.PI*unit(time/.85));
     p.vy=time<.29?1:-1;
-    p.actionPose='dive';
-    p.actionTime=Math.max(0,.55-.72*time);
+    p.actionPose=clip;
+    p.actionTime=.55*(1-(time<at ? .25*time/at:.25+.75*unit((time-at)/.59)));
    }else if(time>=at&&clip!=='block'){
     p.actionPose=clip;
     p.actionTime=Math.max(0,.55-(time-at));
