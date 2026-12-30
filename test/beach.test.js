@@ -300,3 +300,59 @@ test('parceiro abre espaço para o usuário receber, prepara o levantamento e co
  assert.equal(g.flight.kind,'pass');
  assert.equal(g.flight.playerId,mate.id);
 });
+
+function chargedRally(){
+ const g=create({desktopCharge:true});
+ g.awaitUserServe=false;
+ g.serveSeconds=null;
+ g.hitLock=0;
+ Object.assign(g.controlled,{x:-1.5,z:0});
+ Object.assign(g.ball,{live:true,targetTeam:0,x:-1.5,z:0,y:4.1});
+ Object.assign(g.rules,{side:0,touches:2,last:1});
+ g.aim={x:7,z:0};
+ return g;
+}
+
+test('Praia desktop limita a altura pela carga e preserva a carga simultânea de ataque',()=>{
+ for(const [hold,height] of [[0,.82],[.225,2.285],[.45,3.75],[1,3.75]]){
+  const g=chargedRally(),p=g.controlled;
+  g.beginCharge('jump');
+  g.beginCharge('attack');
+  g.clock+=hold;
+  g.releaseCharge('jump');
+  assert.notEqual(g.charging.attack,null);
+  for(let i=0;i<120&&p.vy>0;i++)g.updateJump(p,1/60);
+  assert.ok(Math.abs(p.y-height)<.04,p.y);
+  g.cancelCharges();
+  assert.equal(g.charging.attack,null);
+ }
+});
+
+test('Praia desktop distingue normal, amarelo e azul pela carga sem corrida',()=>{
+ for(const hold of [.29,.3,.59,.6,1]){
+  const g=chargedRally();
+  Object.assign(g.controlled,{y:2,vy:4,attackJump:true,runningTakeoff:false});
+  g.beginCharge('attack');
+  g.clock+=hold;
+  assert.ok(g.releaseCharge('attack'));
+  assert.equal(g.flight.comet,hold>=.3);
+  assert.equal(g.flight.special,hold>=.6);
+ }
+});
+
+test('A mira carregada respeita a altura e a distância no contato',()=>{
+ function land(x,y){
+  const g=chargedRally();
+  Object.assign(g.controlled,{x,y:y-2});
+  Object.assign(g.ball,{x,y});
+  g.aim.x=-.1;
+  g.beginCharge('attack');
+  g.clock+=.6;
+  const predicted=g.displayAim().x;
+  assert.ok(g.releaseCharge('attack'));
+  assert.equal(g.flight.target.x,predicted);
+  return predicted;
+ }
+ assert.ok(land(-3,4)>land(-3,5));
+ assert.ok(land(-3,4)>land(-1,4));
+});

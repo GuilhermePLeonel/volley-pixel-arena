@@ -270,10 +270,11 @@ export class Game{
    return this.planServeShot(this.aim,power,{...this.serveStyle(),limitAim:true},origin);
   }
   const touches=this.nextTouchNumber();
-  const aimingSpike=button!==2&&(this.aim.x*(p.team?-1:1)>0||touches===3);
+  const target=this.chargeEnabled&&button===0?this.spikeTarget(p,this.aim):this.aim;
+  const aimingSpike=button!==2&&(target.x*(p.team?-1:1)>0||touches===3);
   if(!aimingSpike&&!includeOtherTouches)return null;
   const origin=aimingSpike&&!this.canReachBall(p)?{x:p.x,y:2.35+p.y,z:p.z}:this.ball;
-  return {...this.planShot(p,this.aim,power,touches,button,origin),origin};
+  return {...this.planShot(p,target,power,touches,button,origin),origin};
  }
  displayAim(){
   return this.aimedShot()?.destination??this.aim;
@@ -382,7 +383,8 @@ export class Game{
   const jumpingAttackFault=p.role==='Líbero'||
    (!isFront(p,this.rules.rotation[p.team])&&Math.abs(p.takeoffX??p.x)<3)||
    (this.rules.side===p.team&&this.liberoOverhand);
-  const controlledSpecial=p===this.controlled&&this.inPowerWindow(p)&&p.runningTakeoff;
+  const controlledSpecial=p===this.controlled&&(this.chargeEnabled?
+   this.charge('attack')===1:this.inPowerWindow(p)&&p.runningTakeoff);
   const rivalSpecial=p!==this.controlled&&p.team===1&&p.y>1.25*JUMP_HEIGHT_SCALE&&Math.abs(p.vy)<jumpGravity*powerWindowHalf;
   const special=attack&&power>=1&&(controlledSpecial||rivalSpecial)&&(this.beach||!(ball.y>2.81&&jumpingAttackFault));
   const gravity=shotGravity(shotKind);
@@ -622,6 +624,7 @@ export class Game{
    return;
   }
   if(p.y!==0||p.cool>0)return;
+  p.takeoffSpeed=playerJumpSpeed;
   p.takeoffX=p.x;
   p.takeoffZ=p.z;
   p.runningTakeoff=p.runUp>=runUpDuration;
@@ -766,7 +769,10 @@ export class Game{
   player.vy-=jumpGravity*dt;
   const speed=player.attackJump?(before+player.vy)*.5:player.vy;
   player.y=Math.max(0,player.y+speed*dt);
-  if(player.attackJump)player.jumpProgress=clamp((playerJumpSpeed-player.vy)/(2*playerJumpSpeed),0,1);
+  if(player.attackJump){
+   const speed=player.takeoffSpeed??playerJumpSpeed;
+   player.jumpProgress=clamp((speed-player.vy)/(2*speed),0,1);
+  }
   if(player.y===0&&player.vy<0){
    player.vy=0;
    if(player.attackJump)player.jumpProgress=1;

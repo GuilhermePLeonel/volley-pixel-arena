@@ -73,6 +73,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
 <dialog id="beachHelp" aria-labelledby="beachHelpTitle">
  <h2 id="beachHelpTitle">JOGADAS DA DUPLA</h2>
  <dl>
+ <dt class="desktop-guide">CARGA NO DESKTOP</dt><dd class="desktop-guide">Segure Espaço e solte para pular. Segure o botão esquerdo e solte no contato. De 50% até 99% o ataque é amarelo. Com 100%, é azul.</dd>
  <dt>SAQUE</dt><dd>Você tem 10 s para sacar e pode recuar 5 m. Os bots têm até 8 s. Bata para sacar parado ou use o pulo para lançar, pule de novo e bata no alto.</dd>
  <dt>DEFESA</dt><dd>Após o golpe, a mira vermelha indica onde a bola vai cair. Um fecha a rede, o outro cobre o fundo. A defesa automática só funciona no chão.</dd>
  <dt>BLOQUEIO</dt><dd>No computador, pule junto à rede e segure o botão direito no ar. Use A ou D para direcionar as mãos.</dd>
@@ -98,6 +99,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <button data-mode="beach-second"><b>03</b> Atacar de segunda</button>
  </div>
  <details open><summary>Como jogar em dupla</summary>
+ <p class="desktop-guide">Segure e solte Espaço para pular e o botão esquerdo para atacar. Amarelo a partir de 50% e azul com 100%.</p>
  <p>Quem recebe vira atacante. A dupla levanta. Entre no círculo branco sob o passe e aguarde, sem apertar nada.</p>
  <p>O alvo verde fica a meio caminho entre o parceiro e a rede. Ele fica fixo no instante do toque.</p>
  <p>Para atacar de segunda, pule e bata antes do levantamento. Se errar, aterrisse sob a bola para levantar.</p></details>
@@ -378,7 +380,7 @@ async function start(nextMode,recovered=false){
   setLoadProgress(15,'Preparando os times');
   const stage=fixture??(nextMode==='career'?career[progress.stage]:null);
   const GameType=beach?engine.BeachGame:training?engine.TrainingGame:engine.Game;
-  const nextGame=new GameType({partner:beach?partner.id:null,beachDrill:beach?nextMode.split('-')[1]:null,role:selectedAthlete.role,athlete:selectedAthlete.id,difficulty:stage?.difficulty??$('difficulty').value,
+  const nextGame=new GameType({desktopCharge:beach&&matchMedia('(pointer: fine)').matches,partner:beach?partner.id:null,beachDrill:beach?nextMode.split('-')[1]:null,role:selectedAthlete.role,athlete:selectedAthlete.id,difficulty:stage?.difficulty??$('difficulty').value,
    quick:stage?true:$('quick').checked,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
   nextGame.xandao=progress.xandao&&isQuickMatch(nextMode,nextGame.rules.quick);
   if(training){
@@ -499,6 +501,7 @@ $('loadStart').onclick=()=>{
 };
 $('back').onclick=$('resultBack').onclick=$('loadBack').onclick=showMenu;
 function showMenu(){
+ game?.cancelCharges?.();
  $('matchLoader').close();
  cup?.hide();
  closeVictory();
@@ -538,7 +541,7 @@ async function openSupercopa(){
   button.disabled=false;
  }
 }
-$('helpBtn').onclick=()=>{touch.reset();$('help').classList.remove('hidden');if(active)game.paused=true};
+$('helpBtn').onclick=()=>{touch.reset();$('help').classList.remove('hidden');if(active){game.cancelCharges?.();game.paused=true}};
 $('closeHelp').onclick=()=>{$('help').classList.add('hidden');if(active)game.paused=false};
 
 function canPlay(){return active&&!$('matchLoader').open&&!game.paused&&!game.rules.over&&warmup<=0&&!game.liberoOff&&!game.controlled.hitHold&&!game.controlled.recoil}
@@ -589,16 +592,29 @@ window.addEventListener('keydown',event=>{
  if(!interactive)game.keys[key]=true;
  if(key==='escape'||(key===' '&&!interactive))event.preventDefault();
  if(event.repeat)return;
- if(key===' '&&canPlay()&&!interactive)game.special();
+ if(key===' '&&canPlay()&&!interactive){
+  if(game.chargeEnabled)game.beginCharge('jump');
+  else game.special();
+ }
  if(key==='escape'){resetInput();togglePause();}
 });
-window.addEventListener('keyup',e=>{if(game)game.keys[e.key.toLowerCase()]=false});
-function resetInput(){if(game){game.keys={};game.releaseBlock?.()}touch.reset()}
+window.addEventListener('keyup',e=>{
+ if(!game)return;
+ game.keys[e.key.toLowerCase()]=false;
+ if(e.key===' '&&game.chargeEnabled)game.releaseCharge('jump');
+});
+function resetInput(){if(game){game.keys={};game.cancelCharges?.();game.releaseBlock?.()}touch.reset()}
 window.addEventListener('mouseup',e=>{if(e.button===2)game?.releaseBlock?.()});
-window.addEventListener('pointercancel',()=>game?.releaseBlock?.());
+window.addEventListener('pointercancel',()=>{game?.releaseBlock?.();game?.cancelCharges?.()});
 window.addEventListener('blur',resetInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput()});
 function bindCourtInput(canvas){
+ canvas.addEventListener('pointerup',e=>{
+  if(e.pointerType==='touch'||e.button!==0||!game?.chargeEnabled||game.charging.attack===null)return;
+  if(!canPlay()){game.cancelCharges();return}
+  setAim(e.clientX,e.clientY);
+  game.releaseCharge('attack');
+ });
  canvas.addEventListener('contextmenu',e=>e.preventDefault());
  canvas.addEventListener('pointermove',e=>{
   if(!active)return;
@@ -614,7 +630,10 @@ function bindCourtInput(canvas){
    canvas.setPointerCapture(e.pointerId);
   }else if(e.button===0){
    setAim(e.clientX,e.clientY);
-   game.userTouch();
+   if(game.chargeEnabled){
+    canvas.setPointerCapture(e.pointerId);
+    game.beginCharge('attack');
+   }else game.userTouch();
   }else if(e.button===2){
    e.preventDefault();
    if(!game.beginBlock?.())game.diveForward();
@@ -666,6 +685,9 @@ function matchHint(){
  if(game.liberoOff)return 'AGUARDE O RETORNO DO LÍBERO';
  if(game.controlled.recoil)return 'RECUPERANDO DO IMPACTO';
  if(game.beach&&game.awaitUserServe&&!game.serveToss)return touchLayout.matches?'ANDE · LANCE OU SAQUE':'WASD PARA ANDAR · ESPAÇO LANÇA · CLIQUE SACA';
+ if(game.chargeEnabled&&game.serveToss)return 'SEGURE ESPAÇO E SOLTE PARA PULAR · CLIQUE PARA SACAR';
+ if(game.chargeEnabled&&game.ball.live&&!game.awaitUserServe&&game.ball.targetTeam===0&&game.nextTouchNumber()>1)
+  return 'SEGURE E SOLTE · ESPAÇO PULA · CLIQUE ATACA';
  if(game.beach&&!game.awaitUserServe){
   if(!touchLayout.matches&&game.canDirectBlock())return 'SEGURE O BOTÃO DIREITO · A / D MOVEM AS MÃOS';
   if(game.rivalAim&&game.serveFlight)return 'MIRA VERMELHA · POSICIONE-SE PARA RECEBER';
@@ -733,3 +755,4 @@ if(retryUrl.searchParams.has('reloadMatch')){
   }
  }catch(error){console.warn('Não foi possível retomar a seleção',error)}
 }
+if(import.meta.env.DEV&&new URLSearchParams(location.search).get('preview')==='praia')$('beach').click();

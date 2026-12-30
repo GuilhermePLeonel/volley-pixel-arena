@@ -343,6 +343,48 @@ export class View{
  }
  pointer(clientX,clientY){let rect=this.renderer.domElement.getBoundingClientRect();this.ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-((clientY-rect.top)/rect.height)*2+1),this.camera);let v=new THREE.Vector3();return this.ray.ray.intersectPlane(this.plane,v)?{x:v.x,z:v.z}:null}
  resize(){let w=this.host.clientWidth,h=this.host.clientHeight;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.fov=this.venue==='beach'?(w/h<.8?67:48):w/h<.8?55:38;this.camera.updateProjectionMatrix();this.camera.projectionMatrix.elements[0]*=this.venue==='beach'?1:1.16;this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert()}
+ createCharges(){
+  const ring=(inner,outer,color,y)=>{
+   const mesh=new THREE.Mesh(new THREE.RingGeometry(inner,outer,100,1,Math.PI/2),
+    new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false}));
+   mesh.rotation.x=-Math.PI/2;
+   mesh.scale.x=-1;
+   mesh.position.y=y;
+   this.jumpGauge.add(mesh);
+   return mesh;
+  };
+  this.jumpGauge=new THREE.Group();
+  ring(.54,.76,0x09261f,.12);
+  this.jumpFill=ring(.575,.725,0x42ff83,.13);
+  this.scene.add(this.jumpGauge);
+  this.attackGauge=document.createElement('div');
+  this.attackGauge.className='attack-charge';
+  this.attackGauge.innerHTML='<span></span>';
+  this.host.appendChild(this.attackGauge);
+ }
+ updateCharges(game){
+  if(!this.jumpGauge){
+   if(!game.chargeEnabled)return;
+   this.createCharges();
+  }
+  const p=game.controlled;
+  this.jumpGauge.visible=!!game.chargeEnabled&&game.charging.jump!==null;
+  if(this.jumpGauge.visible){
+   this.jumpGauge.position.set(p.x,0,p.z);
+   this.jumpFill.geometry.setDrawRange(0,6*Math.round(100*game.charge('jump')));
+  }
+  const gauge=this.attackGauge;
+  gauge.hidden=!game.chargeEnabled||game.charging.attack===null;
+  if(gauge.hidden)return;
+  this.camera.updateMatrixWorld();
+  const pos=this.projectStage(this.playerMeshes[p.id].model.root.position,-.56,.79,this.host.clientWidth,this.host.clientHeight);
+  const pct=Math.floor(game.charge('attack')*100);
+  gauge.style.left=pos.x+'px';
+  gauge.style.top=pos.y+'px';
+  gauge.style.setProperty('--charge',pct+'%');
+  gauge.firstChild.textContent=pct+'%';
+  gauge.dataset.level=pct===100?'blue':pct>=50?'gold':'normal';
+ }
  updateBallModel(game){
   const {ball}=game;
   const holding=game.beach&&!game.drill&&!game.rallyEnded&&!ball.live;
@@ -437,6 +479,7 @@ export class View{
    marker.material.color.set(controlled?0xffcc83:game.teams[p.team].primary);
    marker.material.opacity=controlled?1:.64;
   }
+  this.updateCharges(game);
   this.updateBallModel(game);
   const landing=game.landingAim??game.rivalAim;
   this.rivalAim.visible=!!landing;
