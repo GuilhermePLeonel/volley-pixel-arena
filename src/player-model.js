@@ -170,16 +170,16 @@ export class PlayerModel {
   this.root.add(this.body);
   this.trunk=shape(this.body,trunkGeometry,uniform,.255,.333,.205);
   this.headPivot=new THREE.Group();
-  this.headPivot.position.y=.655;
+  this.headPivot.position.y=.626;
   this.neck=shape(this.body,sphere,skin,.106,.136,.1);
   this.neck.position.y=.35;
   this.body.add(this.headPivot);
-  this.head=shape(this.headPivot,headGeometry,head,.311,.35,.293);
+  this.head=shape(this.headPivot,headGeometry,head,.311,.318,.293);
   this.hair=shape(this.head,sphere,toonMaterial(0,this.kit),1,1,1);
   this.hair.visible=false;
   this.ears=[-1,1].map(side=>{
    const ear=shape(this.headPivot,sphere,skin,.044,.066,.050);
-   ear.position.set(side*.30,-.035,-.038);
+   ear.position.set(side*.30,-.032,-.038);
    return ear;
   });
   this.hands=[-1,1].map(()=>shape(this.body,sphere,skin,.142,.142,.142));
