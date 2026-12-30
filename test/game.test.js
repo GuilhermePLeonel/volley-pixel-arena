@@ -113,3 +113,43 @@ test('contato automático não interfere ao ajustar a mira nem em bola subindo',
 test('recepção automática com mira adversária faz devolução suave',()=>{let g=new Game({role:'Ponteiro',difficulty:'Normal',quick:true,training:false},()=>{}),p=g.controlled;p.x=-4;p.z=0;g.aim={x:4,z:1};Object.assign(g.ball,{x:p.x,y:2,z:0,vy:-2,live:true,targetTeam:0});g.hitLock=0;g.rules.side=1;g.rules.touches=1;g.rules.last=8;assert.equal(g.autoContact(),true);assert.equal(g.lastHit,'Largada');assert.equal(g.ball.comet,false);assert.ok(g.ball.vx>0)});
 test('coordenação mantém interceptador estável diante de pequenas oscilações',async()=>{let {makePlayers,coordinateInterceptor}=await import('../src/ai.js');let all=makePlayers(),a=all[2],b=all[5],state={},rules={side:1,touches:1,last:10,rotation:[0,0]};a.x=b.x=-4;a.z=-.3;b.z=.3;let changes=0,last=null;for(let i=0;i<120;i++){let path=[{x:-4,y:1.5,z:i%2?.08:-.08,t:.8}],selected=coordinateInterceptor(state,[a,b],path,0,rules,3.7,false,null,true,1/60);if(last!==null&&last!==selected.player.id)changes++;last=selected.player.id}assert.ok(changes<=1,`trocas: ${changes}`);let previous=state.selection.player,other=previous===a?b:a;previous.x=-8;other.x=-2;let path=[{x:-2,y:1.5,z:other.z,t:.5}];for(let i=0;i<20;i++)coordinateInterceptor(state,[a,b],path,0,rules,3.7,false,null,true,1/60);assert.equal(state.selection.player.id,other.id)});
 test('troca de jogada ou destinatário atualiza a escolha sem espera',async()=>{let {makePlayers,coordinateInterceptor}=await import('../src/ai.js');let [a,b]=makePlayers().filter(p=>p.team===0&&p.role==='Ponteiro'),state={},rules={side:0,touches:2,last:0,rotation:[0,0]},path=[{x:-3,y:1.5,z:0,t:.8}];let first=coordinateInterceptor(state,[a],path,0,rules,3.7,false,a.id,true,1/60);assert.equal(first.player.id,a.id);let next=coordinateInterceptor(state,[b],path,0,rules,3.7,false,b.id,true,1/60);assert.equal(next.player.id,b.id)});
+
+test('6x6 desktop permite armar o ataque junto com o salto e soltar separadamente',()=>{
+ for(const [delay,comet,special] of [[.2,false,false],[.24,true,false],[.48,true,true]]){
+  const g=new Game({role:'Ponteiro',difficulty:'Normal',quick:true,desktopCharge:true},()=>{});
+  const p=g.controlled;
+  Object.assign(p,{x:-4,z:0});
+  Object.assign(g.ball,{x:-4,z:0,y:4.8,live:true,targetTeam:0});
+  Object.assign(g.rules,{side:0,touches:2,last:99});
+  g.hitLock=0;
+  g.beginCharge('jump');
+  g.clock=.6-delay;
+  g.beginCharge('attack');
+  g.clock=.6;
+  assert.equal(p.y,0);
+  g.releaseCharge('jump');
+  assert.equal(g.charging.jump,null);
+  assert.notEqual(g.charging.attack,null);
+  for(let i=0;i<35;i++)g.updateJump(p,1/60);
+  assert.ok(Math.abs(p.y-3.75)<.02);
+  assert.ok(g.releaseCharge('attack'));
+  assert.equal(g.flight.comet,comet);
+  assert.equal(g.flight.special,special);
+  assert.equal(g.charging.attack,null);
+ }
+});
+
+test('6x6 desktop cancela as duas cargas no ponto e respeita o salto de fundo',()=>{
+ const g=new Game({role:'Ponteiro',difficulty:'Normal',quick:true,desktopCharge:true},()=>{});
+ g.rules.rotation[0]=2;
+ g.controlled.x=-2;
+ g.ball.live=true;
+ g.beginCharge('jump');
+ g.clock+=1;
+ g.releaseCharge('jump');
+ assert.equal(g.controlled.vy,0);
+ g.beginCharge('jump');
+ g.beginCharge('attack');
+ g.point(1,'Teste');
+ assert.deepEqual(g.charging,{jump:null,attack:null});
+});

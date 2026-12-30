@@ -13,6 +13,7 @@ const desktopSpeed=5.2;
 const runUpDuration=.15;
 const attackHitStopDuration=.4;
 const serveHitStopDuration=.5;
+const chargeTime={jump:.60,attack:.48};
 const specialSpikeSpeed=MAX_SPIKE_SPEED*1.70;
 const netHeight=2.55;
 const spikeNetClearance=netHeight+.02;
@@ -61,6 +62,7 @@ export class Game{
   }
  }
  serve(){
+  this.cancelCharges();
   this.botServe=null;
   this.netImpact=null;
   this.setTarget=null;this.serveFlight=false;this.flight=null;this.firstAttackTeam=null;
@@ -146,7 +148,64 @@ export class Game{
  inPowerWindow(player=this.controlled){
   return Boolean(player?.attackJump&&player.y>.2&&Math.abs(player.vy)<=jumpGravity*powerWindowHalf);
  }
+ get chargeEnabled(){return !!this.options.desktopCharge}
+ cancelCharges(){
+  this.charging??={};
+  this.charging.jump=this.charging.attack=null;
+ }
+ beginCharge(kind){
+  const p=this.controlled;
+  if(!this.chargeEnabled||this.liberoOff||this.paused||this.rules.over||this.rallyEnded||p.dive||p.hitHold||p.recoil)return;
+  if(!this.ball.live&&!(this.awaitUserServe&&kind==='attack'))return;
+  if(kind==='jump'&&this.canDive(p))return this.special();
+  if(kind==='jump'&&(p.y>0||p.vy!==0))return;
+  this.charging[kind]??=this.clock;
+ }
+ charge(kind){
+  const start=this.charging[kind];
+  return start===null?0:clamp((this.clock-start+1e-9)/chargeTime[kind],0,1);
+ }
+ releaseCharge(kind){
+  if(this.charging[kind]===null)return;
+  try{
+   const p=this.controlled;
+   if(this.paused||this.rules.over||this.rallyEnded||p.dive||p.hitHold||p.recoil)return;
+   if(kind==='attack'&&this.awaitUserServe&&!this.serveToss){
+    const charge=this.charge('attack');
+    this.faceServe();
+    this.tossServe();
+    const forward=.45+2.15*charge;
+    Object.assign(this.ball,{vx:forward*Math.cos(p.facing),vz:forward*Math.sin(p.facing),vy:5.6+3.6*charge});
+    return;
+   }
+   if(!this.ball.live)return;
+   if(kind==='attack'){
+    const hit=this.userTouch();
+    if(!hit&&!p.y&&this.ball.live&&!this.canDive(p)){
+     p.actionPose='swing';
+     p.actionTime=.55;
+    }
+    return hit;
+   }
+   if(p.y>0||p.vy!==0||p.cool>0)return;
+   this.jump(p);
+   if(p.attackJump){
+    const height=.82+2.93*this.charge('jump');
+    p.vy=p.takeoffSpeed=Math.sqrt(2*jumpGravity*height);
+   }
+  }finally{
+   this.charging[kind]=null;
+  }
+ }
+ faceServe(){
+  const p=this.controlled;
+  p.serveFacing=p.facing=Math.atan2(this.aim.z-p.z,Math.max(1,this.aim.x-p.x));
+ }
  serveStyle(){
+  if(this.chargeEnabled){
+   const charge=this.charge('attack');
+   return {jumping:this.controlled.y>.1,strong:charge>=.5,special:charge===1};
+  }
   const p=this.controlled;
   const strong=this.inPowerWindow(p);
   const special=this.serveToss&&strong&&Math.hypot(p.x-p.takeoffX,p.z-p.takeoffZ)>=.45;
@@ -154,6 +213,10 @@ export class Game{
  }
  touchStyle(){
   const p=this.controlled;
+  if(this.chargeEnabled&&(this.awaitUserServe||p.y>.2&&!this.canDive(p))){
+   const charge=this.charge('attack');
+   return {power:charge>=.5?1:.5+charge*.4,button:0};
+  }
   if(p.dive||p.role==='Líbero'||p.y<=.2)return {power:.25,button:2};
   return {power:this.inPowerWindow(p)?1:.65,button:0};
  }
@@ -270,7 +333,7 @@ export class Game{
    return this.planServeShot(this.aim,power,{...this.serveStyle(),limitAim:true},origin);
   }
   const touches=this.nextTouchNumber();
-  const target=this.chargeEnabled&&button===0?this.spikeTarget(p,this.aim):this.aim;
+  const target=this.beach&&this.chargeEnabled&&button===0?this.spikeTarget(p,this.aim):this.aim;
   const aimingSpike=button!==2&&(target.x*(p.team?-1:1)>0||touches===3);
   if(!aimingSpike&&!includeOtherTouches)return null;
   const origin=aimingSpike&&!this.canReachBall(p)?{x:p.x,y:2.35+p.y,z:p.z}:this.ball;
@@ -525,6 +588,7 @@ export class Game{
  point(team,reason){
   if(!this.ball.live&&!(this.beach&&this.awaitUserServe))return;
   this.finishComet(this.ball.x,this.ball.y,this.ball.z);
+  this.cancelCharges();
   this.ball.live=false;this.ball.comet=false;this.awaitUserServe=false;this.serveToss=false;
   if(!this.groundBounce)this.ball.spin=0;
   this.setTarget=null;this.rallyEnded=true;
@@ -541,7 +605,7 @@ export class Game{
   this.message=(team===0?'Ponto seu':'Ponto adversário')+' · '+reason;
   this.notify('point',{team});this.timer=2.3;
  }
- autoContact(){let p=this.controlled,b=this.ball;if(!p||this.isBlockedHitter(p)||p.hitHold||p.recoil||this.liberoOff||this.touchAiming||!b.live||b.targetTeam!==p.team||b.vy>=0||b.y<.45||b.y>2.65+p.y||dist(p,b)>.78||this.hitLock>0||this.rules.last===p.id)return false;let touches=this.rules.side===p.team?this.rules.touches:0;if(touches>=2)return false;let target={...this.aim},other=p.team===0?target.x>0:target.x<0;if(this.contact(p,target,.45,false,null,other?2:0)){this.message=(other?'Devolução automática':touches===0?'Recepção automática':'Levantamento automático');return true}return false}
+ autoContact(){let p=this.controlled,b=this.ball;if(this.chargeEnabled&&this.charging.attack!==null&&p?.y>.2)return false;if(!p||this.isBlockedHitter(p)||p.hitHold||p.recoil||this.liberoOff||this.touchAiming||!b.live||b.targetTeam!==p.team||b.vy>=0||b.y<.45||b.y>2.65+p.y||dist(p,b)>.78||this.hitLock>0||this.rules.last===p.id)return false;let touches=this.rules.side===p.team?this.rules.touches:0;if(touches>=2)return false;let target={...this.aim},other=p.team===0?target.x>0:target.x<0;if(this.contact(p,target,.45,false,null,other?2:0)){this.message=(other?'Devolução automática':touches===0?'Recepção automática':'Levantamento automático');return true}return false}
  diveForward(roll){
   const p=this.controlled;
   if(!p||this.paused||this.rules.over||this.liberoOff||
@@ -650,6 +714,7 @@ export class Game{
  }
  update(dt){
   if(this.paused)return;
+  if(this.chargeEnabled&&(this.controlled.dive||this.controlled.recoil))this.cancelCharges();
   const hold=this.ballHold;
   if(hold&&dt>hold.remaining+1e-9){
    const held=hold.remaining;
@@ -696,6 +761,7 @@ export class Game{
   if(!ball.live){
    this.updateGroundBounce(dt);
    if(this.awaitUserServe){
+    if(this.chargeEnabled&&!this.beach)this.faceServe();
     if(this.beach)this.walkToServe(dt);
     else ball.y=1.8+player.y;
     return;

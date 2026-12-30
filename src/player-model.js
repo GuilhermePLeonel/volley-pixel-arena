@@ -75,6 +75,8 @@ const ready=pose([.65,.13,0],[-.47,-.04,.15],[.47,-.04,.15]);
 const plant=pose([.45,.43,-.22],[-.54,-.17,-.55],[.56,-.14,-.58],[-.27,.105,.14],[.27,.105,-.19]);
 const rise=pose([.79,-.17,0],[-.52,1.14,.38],[.52,1.14,.38],[-.23,.01,-.26],[.23,.01,-.26]);
 const load=pose([.75,-.36,-.61],[-.56,.98,.55],[.67,.78,-.71],[-.33,.29,.18],[.33,.48,-.47]);
+const crouch=pose([.385,.58,-.14],[-.58,-.12,-.62],[.58,-.12,-.62],[-.3,.105,.12],[.3,.105,-.16]);
+const cocked=pose([.7,-.18,-.58],[-.55,.88,.52],[.085,.67,-.48]);
 const strike=pose([.85,.14,.49],[-.55,-.25,.24],[.39,1.41,.62],[-.25,-.15,.37],[.21,.15,-.38]);
 const fold=pose([.57,.83,.71],[-.48,-.25,-.12],[.10,-.47,.96],[-.26,.35,.46],[.28,.54,-.31]);
 const land=pose([.46,.38,0],[-.56,-.17,.24],[.56,-.17,.24],[-.29,.105,.15],[.29,.105,-.10]);
@@ -263,7 +265,7 @@ export class PlayerModel {
   if(face.geometry)this.hair.geometry=this.hair.outline.geometry=face.geometry;
   this.hair.material.color.set(face.hair);
  }
- update(p,{dt,time,flight,clock,warmup=false,frozenHit=false}){
+ update(p,{dt,time,flight,clock,warmup=false,frozenHit=false,jumpCharge=0,attackCharge=0}){
   const airborne=p.y>.025;
   if(airborne&&!this.airborne)this.launchSpeed=Math.max(1,p.vy);
   this.airborne=airborne;
@@ -282,7 +284,12 @@ export class PlayerModel {
   const turn=Math.PI/2-facing-this.root.rotation.y;
   const delta=Math.atan2(Math.sin(turn),Math.cos(turn));
   const running=p.action==='run'&&!action&&!airborne&&p.jumpProgress==null;
-  const reset=frozenHit||this.lastAnim===undefined||dt>.15;
+  // Sweep through the contact pose during hit stop without delaying the simulation.
+  if(this.woundUp&&!attackCharge&&(attacking||serving))this.strikeStart=time;
+  this.woundUp=attackCharge>0;
+  if(!attacking&&!serving)this.strikeStart=null;
+  const swingThrough=this.strikeStart==null?1:unit((time-this.strikeStart)/.085);
+  const reset=(frozenHit&&swingThrough===1)||this.lastAnim===undefined||dt>.15;
   const travel=Math.max(0,(p.anim??0)-(this.lastAnim??0));
   this.lastAnim=p.anim??0;
   // Simulation ticks at 60 Hz. Smooth distance before clamping for faster displays.
@@ -347,7 +354,30 @@ export class PlayerModel {
    target[14]-=.17*arc;
    target[10]+=.064*arc;
   }
-  const snap=(attacking||serving)&&t<.11;
+  // Plant the feet independently of the hitting arm, so both holds can overlap.
+  const bend=smooth(jumpCharge);
+  const wind=smooth(unit(attackCharge*1.5));
+  const tension=Math.max(smooth(unit((jumpCharge-.9)*10)),wind);
+  if(bend||wind){
+   const breath=Math.sin(time*6.5),tremor=Math.sin(time*55)+.45*Math.sin(time*79);
+   if(bend){
+    for(let i=0;i<target.length;i++){
+     const weight=running&&i>=9?bend*.35:bend;
+     target[i]=mix(target[i],crouch[i],weight);
+    }
+   }
+   if(wind){
+    target[1]=mix(target[1],cocked[1],wind*(1-bend));
+    target[2]=mix(target[2],cocked[2],wind);
+    for(let i=3;i<9;i++)target[i]=mix(target[i],cocked[i],wind);
+    target[6]+=.044*tremor*wind;
+    target[7]+=.035*Math.sin(time*62)*wind;
+   }
+   target[0]+=tension*(.034*breath+.027*tremor);
+   target[1]+=tension*.036*Math.sin(time*6.5-.7);
+   target[2]+=tension*.036*Math.sin(time*59);
+  }
+  const snap=(attacking||serving||action==='swing')&&t<.11;
   if(reset){
    this.pose.set(target);
    this.poseSpeed.fill(0);
@@ -406,7 +436,14 @@ export class PlayerModel {
    const ball=this.impact.copy(flight.origin);
    this.body.worldToLocal(ball);
    const reach=ball.clampLength(0,1.58/modelScale);
-   this.hands[1].position.lerp(reach,(1-smooth(t/.24))*.97);
+   const hand=this.hands[1].position;
+   hand.lerp(reach,(1-smooth(t/.24))*.97);
+   if(swingThrough<1){
+    const arc=Math.sin(Math.PI*swingThrough);
+    hand.x=mix(cocked[6],hand.x,swingThrough)+.27*arc;
+    hand.y=mix(cocked[7],hand.y,swingThrough)+.49*arc;
+    hand.z=mix(cocked[8],hand.z,swingThrough);
+   }
   }
   if(diveState){
    const {dx,dz,contact,elapsed}=diveState;

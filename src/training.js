@@ -151,7 +151,7 @@ export class TrainingGame extends Game{
   return super.userTouch();
  }
  touchStyle(){
-  if(this.drill==='serve'&&this.serveToss&&this.controlled.y>.2)return {power:this.inPowerWindow()?1:.65,button:0};
+  if(!this.chargeEnabled&&this.drill==='serve'&&this.serveToss&&this.controlled.y>.2)return {power:this.inPowerWindow()?1:.65,button:0};
   return super.touchStyle();
  }
  aimForDrill(target){
@@ -210,6 +210,7 @@ export class TrainingGame extends Game{
  }
  point(team,reason){
   if(!this.ball.live)return;
+  this.cancelCharges();
   const kind=this.flight?.kind;
   const inside=reason==='Bola no chão';
   const atRival=this.ball.x>0;

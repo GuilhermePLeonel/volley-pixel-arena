@@ -1,9 +1,8 @@
 import {beachPartner} from './roster.js';
 import {Game} from './game.js';
-import {BEACH_LENGTH,BEACH_WIDTH,PLAYER_JUMP_GRAVITY,BALL_GRAVITY,clamp,clampPlayerX,dist,launch} from './physics.js';
+import {BEACH_LENGTH,BEACH_WIDTH,BALL_GRAVITY,clamp,clampPlayerX,dist,launch} from './physics.js';
 
 
-const chargeTime={jump:.60,attack:.48};
 const airborne=p=>p.y>0||p.vy!==0;
 const side=team=>team?1:-1;
 const partner=(game,p)=>game.players[p.team*6+1-p.index];
@@ -36,7 +35,6 @@ export class BeachGame extends Game{
  }
  serve(){
   super.serve();
-  this.cancelCharges();
   this.plannedAim=null;
   this.read=null;
   const choice=this.options.athlete??'leonel';
@@ -72,68 +70,13 @@ export class BeachGame extends Game{
    Object.assign(this.players[1],{x:-5.8,z:2});
   }
  }
- get chargeEnabled(){return !!this.options.desktopCharge}
- cancelCharges(){
-  this.charging={jump:null,attack:null};
- }
- beginCharge(kind){
-  const p=this.controlled;
-  if(!this.chargeEnabled||this.paused||this.rules.over||this.rallyEnded||p.dive||p.hitHold||p.recoil)return;
-  if(!this.ball.live&&!(this.awaitUserServe&&kind==='attack'))return;
-  if(kind==='jump'&&airborne(p))return;
-  this.charging[kind]??=this.clock;
- }
- charge(kind){
-  const start=this.charging[kind];
-  return start===null?0:clamp((this.clock-start+1e-9)/chargeTime[kind],0,1);
- }
- releaseCharge(kind){
-  if(this.charging[kind]===null)return;
-  try{
-   const p=this.controlled;
-   if(this.paused||this.rules.over||this.rallyEnded||p.dive||p.hitHold||p.recoil)return;
-   if(kind==='attack'&&this.awaitUserServe&&!this.serveToss){
-    const charge=this.charge('attack');
-    this.faceServe();
-    this.tossServe();
-    const forward=.45+2.15*charge;
-    Object.assign(this.ball,{vx:forward*Math.cos(p.facing),vz:forward*Math.sin(p.facing),vy:5.6+3.6*charge});
-    return;
-   }
-   if(!this.ball.live)return;
-   if(kind==='attack')return this.userTouch();
-   if(airborne(p)||p.cool>0)return;
-   this.jump(p);
-   if(p.attackJump){
-    const height=.82+2.93*this.charge('jump');
-    p.vy=p.takeoffSpeed=Math.sqrt(2*PLAYER_JUMP_GRAVITY*height);
-   }
-  }finally{
-   this.charging[kind]=null;
-  }
- }
- faceServe(){
-  const p=this.controlled;
-  p.serveFacing=p.facing=Math.atan2(this.aim.z-p.z,Math.max(1,this.aim.x-p.x));
- }
- serveStyle(){
-  if(!this.chargeEnabled)return super.serveStyle();
-  const charge=this.charge('attack');
-  return {jumping:this.controlled.y>.1,strong:charge>=.5,special:charge===1};
- }
  planShot(...args){
   const shot=super.planShot(...args);
   if(this.chargeEnabled&&shot.kind==='Recepção')shot.duration=Math.max(1.88,shot.duration+.23);
   return shot;
  }
- touchStyle(){
-  if(!this.chargeEnabled||!this.awaitUserServe&&this.controlled.y<=.2)return super.touchStyle();
-  const charge=this.charge('attack');
-  return {power:charge>=.5?1:.5+charge*.4,button:0};
- }
  update(dt){
   if(this.paused)return;
-  if(this.controlled.dive||this.controlled.recoil)this.cancelCharges();
   if(this.serveSeconds!=null&&!this.rules.over){
    this.serveSeconds-=dt;
    if(this.serveSeconds<=1e-9){
@@ -205,7 +148,6 @@ export class BeachGame extends Game{
   this.message=receive?'Fique sob a bola para passar':this.drill==='second'?'Pule e bata antes do levantamento':'Chegue ao círculo e aguarde o toque';
  }
  point(team,reason){
-  this.cancelCharges();
   this.serveSeconds=null;
   this.plannedAim=null;
   this.releaseBlock();

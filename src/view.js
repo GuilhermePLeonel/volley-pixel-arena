@@ -345,7 +345,7 @@ export class View{
  resize(){let w=this.host.clientWidth,h=this.host.clientHeight;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.fov=this.venue==='beach'?(w/h<.8?67:48):w/h<.8?55:38;this.camera.updateProjectionMatrix();this.camera.projectionMatrix.elements[0]*=this.venue==='beach'?1:1.16;this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert()}
  createCharges(){
   const ring=(inner,outer,color,y)=>{
-   const mesh=new THREE.Mesh(new THREE.RingGeometry(inner,outer,100,1,5*Math.PI/6,4*Math.PI/3),
+   const mesh=new THREE.Mesh(new THREE.RingGeometry(inner,outer,100,1,-2*Math.PI/3,4*Math.PI/3),
     new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false}));
    mesh.rotation.x=-Math.PI/2;
    mesh.scale.x=-1;
@@ -382,13 +382,18 @@ export class View{
   this.jumpGauge.visible=levels.jump>0;
   if(this.jumpGauge.visible){
    this.jumpGauge.position.set(p.x,0,p.z);
+   this.jumpGauge.rotation.y=this.cameraYaw;
+   this.jumpGauge.scale.setScalar(game.beach?1:.95);
    this.jumpFill.geometry.setDrawRange(0,6*Math.round(100*levels.jump));
   }
   const gauge=this.attackGauge;
   gauge.hidden=levels.attack===0;
   if(gauge.hidden)return;
   this.camera.updateMatrixWorld();
-  const pos=this.projectStage(this.playerMeshes[p.id].model.root.position,-.56,.79,this.host.clientWidth,this.host.clientHeight);
+  const root=this.playerMeshes[p.id].model.root.position;
+  const pos=this.projectStage(root,-.56,.79,this.host.clientWidth,this.host.clientHeight);
+  const base=this.projectStage(root,0,0,this.host.clientWidth,this.host.clientHeight);
+  gauge.style.width=THREE.MathUtils.clamp((base.y-pos.y)*.78,game.beach?38:22,game.beach?62:38)+'px';
   gauge.style.left=pos.x+'px';
   gauge.style.top=pos.y+'px';
   this.attackFill.style.strokeDashoffset=1-levels.attack;
@@ -478,7 +483,10 @@ export class View{
    model.setUniform(game.teams[p.team],p.athleteId,p.role==='Líbero');
    // Keep the contact pose even if another player has already returned the ball.
    const held=p.hitHold?.flight;
+   const preparing=controlled&&game.chargeEnabled&&!held&&!p.dive&&!p.recoil&&p.blockShift==null;
    model.update(p,{dt,time:game.clock,frozenHit:!!held,
+    jumpCharge:preparing?game.charge('jump'):0,
+    attackCharge:preparing&&(!game.awaitUserServe||game.serveToss)?game.charge('attack'):0,
     flight:held??flight,clock:held?.started??game.clock});
    aura.update(model.root,this.camera,warmup===null&&p.recoil?'violet':null,now/1000,.87);
    shadow.position.set(p.x,.1,p.z);
