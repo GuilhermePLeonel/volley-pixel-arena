@@ -383,7 +383,7 @@ export class View{
   gauge.style.top=pos.y+'px';
   gauge.style.setProperty('--charge',pct+'%');
   gauge.firstChild.textContent=pct+'%';
-  gauge.dataset.level=pct===100?'blue':pct>=50?'gold':'normal';
+  gauge.dataset.level=game.awaitUserServe&&!game.serveToss?'toss':pct===100?'blue':pct>=50?'gold':'normal';
  }
  updateBallModel(game){
   const {ball}=game;

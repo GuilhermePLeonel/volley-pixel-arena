@@ -356,3 +356,45 @@ test('A mira carregada respeita a altura e a distância no contato',()=>{
  assert.ok(land(-3,4)>land(-3,5));
  assert.ok(land(-3,4)>land(-1,4));
 });
+
+test('Saque desktop permite carregar salto e golpe juntos após lançar para frente',()=>{
+ const g=create({desktopCharge:true});
+ g.aim={x:8,z:g.controlled.z};
+ g.beginCharge('attack');
+ tick(g,36);
+ assert.equal(g.ball.live,false);
+ g.releaseCharge('attack');
+ assert.ok(g.serveToss);
+ assert.ok(g.ball.vy>8.9);
+ g.beginCharge('attack');
+ g.beginCharge('jump');
+ tick(g,27);
+ g.releaseCharge('jump');
+ g.keys.w=true;
+ tick(g,31);
+ g.keys.w=false;
+ tick(g,4);
+ assert.ok(g.releaseCharge('attack'));
+ assert.ok(g.serveFlight&&g.flight.special);
+});
+
+test('Lançamento curto permite saque em pé e segue a orientação do sacador',()=>{
+ const g=create({desktopCharge:true});
+ g.aim={x:7,z:3};
+ g.beginCharge('attack');
+ g.releaseCharge('attack');
+ assert.ok(g.ball.vz>0&&g.ball.vx<1);
+ g.beginCharge('attack');
+ tick(g,65);
+ assert.ok(g.releaseCharge('attack'));
+ assert.ok(g.serveFlight);
+ assert.equal(g.controlled.y,0);
+});
+
+test('Passe da praia com carga ganha mais tempo no ar',()=>{
+ const duration=desktopCharge=>{
+  const g=create({desktopCharge});
+  return g.planShot(g.controlled,{x:-3,z:1},.25,1,0,{x:-4,y:1.7,z:0}).duration;
+ };
+ assert.ok(duration(true)>duration(false));
+});

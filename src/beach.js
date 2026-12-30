@@ -79,11 +79,8 @@ export class BeachGame extends Game{
  beginCharge(kind){
   const p=this.controlled;
   if(!this.chargeEnabled||this.paused||this.rules.over||this.rallyEnded||p.dive||p.hitHold||p.recoil)return;
-  if(this.awaitUserServe){
-   if(kind==='attack')return this.userTouch();
-   if(!this.serveToss)return this.special();
-  }
-  if(!this.ball.live||kind==='jump'&&airborne(p))return;
+  if(!this.ball.live&&!(this.awaitUserServe&&kind==='attack'))return;
+  if(kind==='jump'&&airborne(p))return;
   this.charging[kind]??=this.clock;
  }
  charge(kind){
@@ -94,7 +91,16 @@ export class BeachGame extends Game{
   if(this.charging[kind]===null)return;
   try{
    const p=this.controlled;
-   if(this.paused||this.rules.over||this.rallyEnded||!this.ball.live||p.dive||p.hitHold||p.recoil)return;
+   if(this.paused||this.rules.over||this.rallyEnded||p.dive||p.hitHold||p.recoil)return;
+   if(kind==='attack'&&this.awaitUserServe&&!this.serveToss){
+    const charge=this.charge('attack');
+    this.faceServe();
+    this.tossServe();
+    const forward=.45+2.15*charge;
+    Object.assign(this.ball,{vx:forward*Math.cos(p.facing),vz:forward*Math.sin(p.facing),vy:5.6+3.6*charge});
+    return;
+   }
+   if(!this.ball.live)return;
    if(kind==='attack')return this.userTouch();
    if(airborne(p)||p.cool>0)return;
    this.jump(p);
@@ -106,8 +112,22 @@ export class BeachGame extends Game{
    this.charging[kind]=null;
   }
  }
+ faceServe(){
+  const p=this.controlled;
+  p.serveFacing=p.facing=Math.atan2(this.aim.z-p.z,Math.max(1,this.aim.x-p.x));
+ }
+ serveStyle(){
+  if(!this.chargeEnabled)return super.serveStyle();
+  const charge=this.charge('attack');
+  return {jumping:this.controlled.y>.1,strong:charge>=.5,special:charge===1};
+ }
+ planShot(...args){
+  const shot=super.planShot(...args);
+  if(this.chargeEnabled&&shot.kind==='Recepção')shot.duration=Math.max(1.88,shot.duration+.23);
+  return shot;
+ }
  touchStyle(){
-  if(!this.chargeEnabled||this.awaitUserServe||this.controlled.y<=.2)return super.touchStyle();
+  if(!this.chargeEnabled||!this.awaitUserServe&&this.controlled.y<=.2)return super.touchStyle();
   const charge=this.charge('attack');
   return {power:charge>=.5?1:.5+charge*.4,button:0};
  }
@@ -163,6 +183,7 @@ export class BeachGame extends Game{
    p.z=clamp(z+input.z*input.speed*dt,-this.halfWidth+.15,this.halfWidth-.15);
   }
   const moved=Math.hypot(p.x-x,p.z-z);
+  if(this.chargeEnabled)this.faceServe();
   p.anim+=moved;
   p.action=moved>.0001?'serve-walk':'serve-ready';
   Object.assign(this.ball,{x:p.x,y:1.8,z:p.z});
@@ -179,7 +200,7 @@ export class BeachGame extends Game{
   Object.assign(b,{x:feeder.x,z:feeder.z,y:receive?3.6:1.8,live:true,targetTeam:0});
   Object.assign(this.rules,{side:feeder.team,touches:1,last:feeder.id,lastTouchTeam:feeder.team});
   this.trackFlight(receive?'free':'pass',feeder,target);
-  launch(b,target,receive?1.85:1.6);
+  launch(b,target,receive?1.85:this.chargeEnabled?1.92:1.6);
   this.hitLock=.16;
   this.message=receive?'Fique sob a bola para passar':this.drill==='second'?'Pule e bata antes do levantamento':'Chegue ao círculo e aguarde o toque';
  }
@@ -210,7 +231,7 @@ export class BeachGame extends Game{
   if(!spike&&n<3){
    // Take a snapshot exactly once. Nothing in the flight tracks the runner afterwards.
    target=n===2?aimAt(mate):{x:side(p.team)*clamp(Math.abs(mate.x),1.6,6.2),z:clamp(mate.z,-4.6,4.6)};
-   if(n===2)plan={height:2.2,time:1.48,kind:'Meio do caminho'};
+   if(n===2)plan={height:2.2,time:this.chargeEnabled?1.92:1.48,kind:'Meio do caminho'};
    button=0;
   }else{
    target=this.spikeTarget(p,target);

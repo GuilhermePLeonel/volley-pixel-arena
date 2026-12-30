@@ -74,7 +74,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <h2 id="beachHelpTitle">JOGADAS DA DUPLA</h2>
  <dl>
  <dt class="desktop-guide">CARGA NO DESKTOP</dt><dd class="desktop-guide">Segure Espaço e solte para pular. Segure o botão esquerdo e solte no contato. De 50% até 99% o ataque é amarelo. Com 100%, é azul.</dd>
- <dt>SAQUE</dt><dd>Você tem 10 s para sacar e pode recuar 5 m. Os bots têm até 8 s. Bata para sacar parado ou use o pulo para lançar, pule de novo e bata no alto.</dd>
+ <dt>SAQUE</dt><dd>Você tem 10 s para sacar e pode recuar 5 m. Os bots têm até 8 s. <span class="desktop-guide">Mire e segure o botão esquerdo. Solte para lançar e carregue novamente para bater. Pode carregar o salto junto.</span><span class="touch-guide">Toque para sacar parado ou pule para lançar, pule de novo e bata no alto.</span></dd>
  <dt>DEFESA</dt><dd>Após o golpe, a mira vermelha indica onde a bola vai cair. Um fecha a rede, o outro cobre o fundo. A defesa automática só funciona no chão.</dd>
  <dt>BLOQUEIO</dt><dd>No computador, pule junto à rede e segure o botão direito no ar. Use A ou D para direcionar as mãos.</dd>
  <dt>CELULAR</dt><dd>No chão, use ROLAR na direção do analógico. A partir do segundo toque da dupla, pule e use ATACAR.</dd>
@@ -99,7 +99,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <button data-mode="beach-second"><b>03</b> Atacar de segunda</button>
  </div>
  <details open><summary>Como jogar em dupla</summary>
- <p class="desktop-guide">Segure e solte Espaço para pular e o botão esquerdo para atacar. Amarelo a partir de 50% e azul com 100%.</p>
+ <p class="desktop-guide">No saque, segure o botão esquerdo e solte para lançar. Carregue de novo para bater. Segure e solte Espaço para saltar. Amarelo a partir de 50% e azul com 100%.</p>
  <p>Quem recebe vira atacante. A dupla levanta. Entre no círculo branco sob o passe e aguarde, sem apertar nada.</p>
  <p>O alvo verde fica a meio caminho entre o parceiro e a rede. Ele fica fixo no instante do toque.</p>
  <p>Para atacar de segunda, pule e bata antes do levantamento. Se errar, aterrisse sob a bola para levantar.</p></details>
@@ -684,8 +684,9 @@ function matchHint(){
  if(game.rules.over||warmup>0)return '';
  if(game.liberoOff)return 'AGUARDE O RETORNO DO LÍBERO';
  if(game.controlled.recoil)return 'RECUPERANDO DO IMPACTO';
+ if(game.chargeEnabled&&game.awaitUserServe&&!game.serveToss)return 'MIRE E SEGURE O CLIQUE · SOLTE PARA LANÇAR';
  if(game.beach&&game.awaitUserServe&&!game.serveToss)return touchLayout.matches?'ANDE · LANCE OU SAQUE':'WASD PARA ANDAR · ESPAÇO LANÇA · CLIQUE SACA';
- if(game.chargeEnabled&&game.serveToss)return 'SEGURE ESPAÇO E SOLTE PARA PULAR · CLIQUE PARA SACAR';
+ if(game.chargeEnabled&&game.serveToss)return 'ESPAÇO CARREGA O SALTO · SOLTE O CLIQUE PARA SACAR';
  if(game.chargeEnabled&&game.ball.live&&!game.awaitUserServe&&game.ball.targetTeam===0&&game.nextTouchNumber()>1)
   return 'SEGURE E SOLTE · ESPAÇO PULA · CLIQUE ATACA';
  if(game.beach&&!game.awaitUserServe){

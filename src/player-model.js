@@ -275,6 +275,7 @@ export class PlayerModel {
   const jump=p.jumpProgress??unit((this.launchSpeed-p.vy)/(2*this.launchSpeed));
   const diveState=p.hitHold?.dive??p.dive;
   let facing=warmup||diveState?p.facing:p.team?Math.PI:0;
+  if(p.action==='serve-ready'||p.action==='serve-walk')facing=p.serveFacing??facing;
   if((attacking||serving)&&justHit)facing=Math.atan2(flight.target.z-p.z,flight.target.x-p.x);
   else if(p.action==='run'&&!action&&!airborne&&p.jumpProgress==null)facing=p.facing;
   if(p.recoil&&!diveState)facing=p.recoil.facing;
