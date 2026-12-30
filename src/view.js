@@ -345,7 +345,7 @@ export class View{
  resize(){let w=this.host.clientWidth,h=this.host.clientHeight;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.fov=this.venue==='beach'?(w/h<.8?67:48):w/h<.8?55:38;this.camera.updateProjectionMatrix();this.camera.projectionMatrix.elements[0]*=this.venue==='beach'?1:1.16;this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert()}
  createCharges(){
   const ring=(inner,outer,color,y)=>{
-   const mesh=new THREE.Mesh(new THREE.RingGeometry(inner,outer,100,1,Math.PI/2),
+   const mesh=new THREE.Mesh(new THREE.RingGeometry(inner,outer,100,1,5*Math.PI/6,4*Math.PI/3),
     new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false}));
    mesh.rotation.x=-Math.PI/2;
    mesh.scale.x=-1;
@@ -359,31 +359,40 @@ export class View{
   this.scene.add(this.jumpGauge);
   this.attackGauge=document.createElement('div');
   this.attackGauge.className='attack-charge';
-  this.attackGauge.innerHTML='<span></span>';
+  this.attackGauge.innerHTML=`<svg viewBox="0 0 56 56" aria-hidden="true">
+   <path d="M39 47.05 A22 22 0 1 1 39 8.95" stroke="#09261f" stroke-width="10"/>
+   <path d="M39 47.05 A22 22 0 1 1 39 8.95" stroke="#42ff83" stroke-width="6" pathLength="1" stroke-dasharray="1"/>
+  </svg>`;
+  this.attackFill=this.attackGauge.querySelector('path:last-child');
+  this.gaugeLevels={jump:0,attack:0};
   this.host.appendChild(this.attackGauge);
  }
- updateCharges(game){
+ updateCharges(game,dt){
   if(!this.jumpGauge){
    if(!game.chargeEnabled)return;
    this.createCharges();
   }
   const p=game.controlled;
-  this.jumpGauge.visible=!!game.chargeEnabled&&game.charging.jump!==null;
+  // Only the drawing drains after release. The shot uses the value at release.
+  const levels=this.gaugeLevels;
+  for(const kind of ['jump','attack']){
+   levels[kind]=!game.chargeEnabled||game.rallyEnded?0:game.charging[kind]!==null?
+    game.charge(kind):Math.max(0,levels[kind]-dt/.12);
+  }
+  this.jumpGauge.visible=levels.jump>0;
   if(this.jumpGauge.visible){
    this.jumpGauge.position.set(p.x,0,p.z);
-   this.jumpFill.geometry.setDrawRange(0,6*Math.round(100*game.charge('jump')));
+   this.jumpFill.geometry.setDrawRange(0,6*Math.round(100*levels.jump));
   }
   const gauge=this.attackGauge;
-  gauge.hidden=!game.chargeEnabled||game.charging.attack===null;
+  gauge.hidden=levels.attack===0;
   if(gauge.hidden)return;
   this.camera.updateMatrixWorld();
   const pos=this.projectStage(this.playerMeshes[p.id].model.root.position,-.56,.79,this.host.clientWidth,this.host.clientHeight);
-  const pct=Math.floor(game.charge('attack')*100);
   gauge.style.left=pos.x+'px';
   gauge.style.top=pos.y+'px';
-  gauge.style.setProperty('--charge',pct+'%');
-  gauge.firstChild.textContent=pct+'%';
-  gauge.dataset.level=game.awaitUserServe&&!game.serveToss?'toss':pct===100?'blue':pct>=50?'gold':'normal';
+  this.attackFill.style.strokeDashoffset=1-levels.attack;
+  gauge.dataset.level=game.awaitUserServe&&!game.serveToss?'toss':levels.attack===1?'blue':levels.attack>=.5?'gold':'normal';
  }
  updateBallModel(game){
   const {ball}=game;
@@ -479,7 +488,7 @@ export class View{
    marker.material.color.set(controlled?0xffcc83:game.teams[p.team].primary);
    marker.material.opacity=controlled?1:.64;
   }
-  this.updateCharges(game);
+  this.updateCharges(game,dt);
   this.updateBallModel(game);
   const landing=game.landingAim??game.rivalAim;
   this.rivalAim.visible=!!landing;

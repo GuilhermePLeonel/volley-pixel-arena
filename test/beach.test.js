@@ -329,14 +329,14 @@ test('Praia desktop limita a altura pela carga e preserva a carga simultânea de
 });
 
 test('Praia desktop distingue normal, amarelo e azul pela carga sem corrida',()=>{
- for(const hold of [.29,.3,.59,.6,1]){
+ for(const hold of [.239,.24,.479,.48,1]){
   const g=chargedRally();
   Object.assign(g.controlled,{y:2,vy:4,attackJump:true,runningTakeoff:false});
   g.beginCharge('attack');
   g.clock+=hold;
   assert.ok(g.releaseCharge('attack'));
-  assert.equal(g.flight.comet,hold>=.3);
-  assert.equal(g.flight.special,hold>=.6);
+  assert.equal(g.flight.comet,hold>=.24);
+  assert.equal(g.flight.special,hold>=.48);
  }
 });
 
