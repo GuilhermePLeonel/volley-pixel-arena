@@ -287,7 +287,7 @@ export class View{
  shadow(r){let m=new THREE.Mesh(new THREE.CircleGeometry(r,24),new THREE.MeshBasicMaterial({color:0x141110,transparent:true,opacity:.25,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.09;this.scene.add(m);return m}
  texture(c){let t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.colorSpace=THREE.SRGBColorSpace;return t}
  makePlayer(){
-  const model=new PlayerModel();
+  const model=new PlayerModel(true);
   this.scene.add(model.root);
   const shadow=this.shadow(.33);
   const marker=new THREE.Mesh(new THREE.RingGeometry(.39,.46,32),

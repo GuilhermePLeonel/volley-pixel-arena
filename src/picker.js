@@ -1,5 +1,5 @@
 import sheet from './assets/equipe-referencia-menu.webp';
-import {athleteById,athletesForRole} from './roster.js';
+import {athletesForRole} from './roster.js';
 import './picker.css';
 
 const icons=import.meta.glob('./assets/retratos/*.png',{eager:true,query:'?url',import:'default'});
@@ -11,7 +11,7 @@ export function portrait(node,athlete){
  node.style.backgroundSize=url?'cover':1774/w*100+'% '+887/h*100+'%';
  node.style.backgroundPosition=url?'center':x/(1774-w)*100+'% '+y/(887-h)*100+'%';
 }
-export function installPicker($,refresh,update){
+export function installPicker($,current,update){
  const dialog=document.createElement('dialog');
  dialog.id='picker';
  dialog.setAttribute('aria-labelledby','pickerTitle');
@@ -45,9 +45,9 @@ export function installPicker($,refresh,update){
   }));
   pick(athlete);
  }
- for(const option of $('role').options){
+ for(const role of ['Ponteiro','Levantador','Oposto','Central','Líbero']){
   const button=document.createElement('button');
-  button.textContent=button.value=option.value;
+  button.textContent=button.value=role;
   button.onclick=()=>filter(athletesForRole(button.value)[0]);
   $('positions').append(button);
  }
@@ -69,15 +69,12 @@ export function installPicker($,refresh,update){
  $('closePicker').onclick=()=>dialog.close();
  dialog.onclose=()=>preview?.stop();
  $('confirmPlayer').onclick=()=>{
-  $('role').value=selected.role;
-  refresh();
-  $('athlete').value=selected.id;
-  update();
+  update(selected);
   dialog.close();
  };
  async function open(){
   dialog.showModal();
-  filter(athleteById($('athlete').value));
+  filter(current());
   if(preview)return;
   $('figure').textContent='CARREGANDO 3D…';
   try{
@@ -91,6 +88,6 @@ export function installPicker($,refresh,update){
   }
  }
  const card=document.querySelector('.athlete-card');
- $('choosePlayer').onclick=card.onclick=open;
+ card.onclick=open;
  card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
 }

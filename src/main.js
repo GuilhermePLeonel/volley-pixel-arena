@@ -8,7 +8,7 @@ import {clamp} from './physics.js';
 import {courtAim,installTouchControls} from './touch-controls.js';
 import {playExplosion} from './audio.js';
 import {playVictory,victoryMarkup} from './celebration.js';
-import {athletesForRole,athleteById} from './roster.js';
+import {athleteById} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
 import {drills,serveGuide} from './training-options.js';
 import rinoIcon from './assets/volley-rino.png';
@@ -17,7 +17,7 @@ const app=document.querySelector('#app');
 app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="topbar"><div class="brand"><img class="brand-mark" src="${rinoIcon}" alt=""><div><b>VOLLEY <em>RINO</em></b><small>ARENA · 3D</small></div></div><div class="top-right"><span class="live-dot"></span><span class="venue">QUADRA CENTRAL</span><span class="divider"></span> <button id="helpBtn">CONTROLES</button></div></header><main id="menu" class="menu"><div class="menu-intro"><div class="eyebrow"><span></span> O JOGO É SEU</div><h1>ENTRE<br><span class="title-line">EM <i>QUADRA.</i></span></h1><p>Monte sua jogada, encontre o espaço e faça a bola cair. Uma experiência de vôlei em 3D para jogar no navegador.</p></div><div class="menu-setup"><div class="team-selectors">
  <div class="fixed-team"><small>SEU TIME</small><strong>${homeTeam.name}</strong></div>
  <label>ADVERSÁRIO<select id="rivalTeam"></select></label>
-</div><div class="menu-grid"><label>POSIÇÃO<select id="role"><option>Ponteiro</option><option>Levantador</option><option>Oposto</option><option>Central</option><option>Líbero</option></select></label><label>ATLETA<select id="athlete" hidden></select><button type="button" id="choosePlayer" aria-haspopup="dialog"></button></label><label>DIFICULDADE<select id="difficulty"><option>Normal</option><option>Fácil</option><option>Difícil</option></select></label></div><div class="athlete-card" role="button" tabindex="0" aria-haspopup="dialog"><div id="athletePortrait" class="athlete-portrait"></div><div><small>ATLETA SELECIONADO</small><strong id="athleteName"></strong><span id="athletePosition"></span><span id="coachName" class="coach-name">TÉCNICO · JEFFERSON</span></div><b class="swap-player">TROCAR ↗</b></div><div class="menu-actions"><button id="play" class="primary">JOGAR PARTIDA <span>↗</span></button><button id="train" class="secondary">TREINAR</button><button id="career" class="secondary">CARREIRA</button><button id="supercopa" class="secondary" type="button">SUPERCOPA</button></div><label class="check"><input id="quick" type="checkbox" checked> PARTIDA RÁPIDA <span>· SET ATÉ 7 PONTOS</span></label><div class="menu-note"><b>01 / PROTÓTIPO JOGÁVEL</b><span>TECLADO + MOUSE</span></div></div></main><div id="hud" class="hud hidden">
+<label>DIFICULDADE<select id="difficulty"><option>Normal</option><option>Fácil</option><option>Difícil</option></select></label></div><div class="athlete-card" role="button" tabindex="0" aria-haspopup="dialog"><div id="athletePortrait" class="athlete-portrait"></div><div><small>ATLETA SELECIONADO</small><strong id="athleteName"></strong><span id="athletePosition"></span><span id="coachName" class="coach-name">TÉCNICO · JEFFERSON</span></div><b class="swap-player">TROCAR ↗</b></div><div class="menu-actions"><button id="play" class="primary">JOGAR PARTIDA <span>↗</span></button><button id="train" class="secondary">TREINAR</button><button id="career" class="secondary">CARREIRA</button><button id="supercopa" class="secondary" type="button">SUPERCOPA</button></div><label class="check"><input id="quick" type="checkbox" checked> PARTIDA RÁPIDA <span>· SET ATÉ 7 PONTOS</span></label><div class="menu-note"><b>01 / RINO FINANÇAS</b><span>TECLADO + MOUSE</span></div></div></main><div id="hud" class="hud hidden">
  <div class="hud-top">
   <div class="scoreboard">
    <div class="score" aria-label="Placar">
@@ -252,17 +252,15 @@ function finishMatch(){
   showResult(won?'VITÓRIA':'DERROTA',`<p>${won?'Próximo adversário':'Revanche'} · ${next.name}</p>`,won?'PRÓXIMA PARTIDA':'TENTAR DE NOVO',()=>start('career'));
  }
 }
-function updateAthleteCard(){
- const athlete=athleteById($('athlete').value);
- if(!athlete)return;
+let selectedAthlete=athleteById('leonel');
+function updateAthleteCard(athlete){
+ selectedAthlete=athlete;
  portrait($('athletePortrait'),athlete);
- $('choosePlayer').textContent=athlete.name;
  $('athleteName').textContent=athlete.name;
  $('athletePosition').textContent=athlete.role;
 }
-function updateAthleteChoices(){let list=athletesForRole($('role').value);$('athlete').replaceChildren(...list.map(a=>new Option(a.name,a.id)));updateAthleteCard()}
-$('role').addEventListener('change',updateAthleteChoices);$('athlete').addEventListener('change',updateAthleteCard);updateAthleteChoices();
-installPicker($,updateAthleteChoices,updateAthleteCard);
+updateAthleteCard(selectedAthlete);
+installPicker($,()=>selectedAthlete,updateAthleteCard);
 $('rivalTeam').replaceChildren(...opponents.map(team=>new Option(team.name,team.id)));
 
 function showMatchTeams([home,rival]){
@@ -324,7 +322,7 @@ async function start(nextMode){
   setLoadProgress(15,'Preparando os times');
   const stage=fixture??(nextMode==='career'?career[progress.stage]:null);
   const GameType=training?engine.TrainingGame:engine.Game;
-  const nextGame=new GameType({role:$('role').value,athlete:$('athlete').value,difficulty:stage?.difficulty??$('difficulty').value,
+  const nextGame=new GameType({role:selectedAthlete.role,athlete:selectedAthlete.id,difficulty:stage?.difficulty??$('difficulty').value,
    quick:stage?true:$('quick').checked,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
   nextGame.xandao=progress.xandao&&isQuickMatch(nextMode,nextGame.rules.quick);
   if(training){
@@ -372,7 +370,7 @@ async function start(nextMode){
   if(training)beginPlay();
   else{
    loader.classList.add('is-ready');
-   $('loadTitle').textContent='Quadra pronta';
+   $('loadTitle').textContent=fixture?'Rino × '+nextGame.teams[1].name:'Quadra pronta';
    $('loadStatus').classList.add('hidden');
    $('loadRetry').classList.add('hidden');
    $('loadStart').classList.remove('hidden');
@@ -435,7 +433,7 @@ async function openSupercopa(){
   if(!cup){
    const {createSupercopa}=await import('./supercopa/index.js');
    cup=createSupercopa(app,{playMatch:()=>start('supercopa'),returnToMenu:showMenu,
-    getAthlete:()=>athleteById($('athlete').value)});
+    getAthlete:()=>selectedAthlete});
   }
   if(active||loading)return;
   $('menu').classList.add('hidden');

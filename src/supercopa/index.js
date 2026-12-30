@@ -170,7 +170,7 @@ export function createSupercopa(host,{playMatch,returnToMenu,getAthlete}){
    if(!place||encountering||document.querySelector('dialog[open]'))return;
    state.position={...place.door};
    save();
-   if(place===fixture)playMatch();
+   if(fixture&&place.id===fixture.id)playMatch();
    else if(place===partyStop)mountParty();
    else if(place===churchStop)mountChurch();
    else mountVenue(place);

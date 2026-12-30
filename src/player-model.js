@@ -135,7 +135,8 @@ function shape(parent,geometry,material,x,y,z){
 }
 
 export class PlayerModel {
- constructor(){
+ constructor(inCourt=false){
+  this.inCourt=inCourt;
   this.root=new THREE.Group();
   this.root.scale.setScalar(modelScale);
   this.kit={
@@ -144,7 +145,7 @@ export class PlayerModel {
    kitShorts:{value:new THREE.Color()},
   };
   const skin=toonMaterial(0,this.kit);
-  const head=toonMaterial(0,this.kit,faceFor('joao').texture);
+  const head=toonMaterial(0,this.kit,faceFor('joao',inCourt).texture);
   const uniform=toonMaterial(1,this.kit);
   const shoe=toonMaterial(2,this.kit);
   this.skin=skin;
@@ -176,12 +177,12 @@ export class PlayerModel {
   this.team=team;
   this.athleteId=athleteId;
   this.libero=libero;
-  this.kit.kitPrimary.value.set(libero?'#eef4ff':team.primary);
+  this.kit.kitPrimary.value.set(libero?(team.libero??'#eef4ff'):team.primary);
   this.kit.kitTrim.value.set(libero?team.primary:team.secondary);
   this.kit.kitShorts.value.set(team.secondary).lerp(ink,.64);
   const tone=athleteById(athleteId)?.skin??'#c88c64';
   this.skin.color.set(tone);
-  const face=faceFor(athleteId);
+  const face=faceFor(athleteId,this.inCourt);
   this.head.material.map=face.texture;
   this.hair.visible=!!face.geometry;
   if(face.geometry)this.hair.geometry=this.hair.outline.geometry=face.geometry;
@@ -238,7 +239,7 @@ export class PlayerModel {
   const stretch=unit((height-.65)*5);
   this.trunk.scale.set(.255*(1+.17*compression-.07*stretch),.333*(1-.25*compression+.16*stretch),.205);
   this.headPivot.position.y=.86-.085*compression+.060*stretch;
-  this.headPivot.rotation.set(-lean*.36,-twist*.24,twist*.16);
+  this.headPivot.rotation.set(-lean*.36-(this.inCourt?.19:0),-twist*.24,twist*.16);
   if(p.recoil){
    const {progress,groundTime}=p.recoil;
    const limp=smooth(unit(progress*2))*(1-smooth(unit((groundTime-.72)/.24)));

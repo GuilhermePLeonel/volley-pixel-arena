@@ -1,3 +1,4 @@
+import {matchTeams} from '../src/teams.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {churchStop,currentFixture,matchOutcome,nearbyEntrance,nextStop,newTournament,partyOutcome,partyStop,readTournament,startPosition,tournament,writeTournament} from '../src/supercopa/course.js';
@@ -200,4 +201,24 @@ test('os três gritos reduzem a concentração e Sofia revida com dois saques',(
  assert.equal(battle.sofiaFocus,0);
  assert.equal(battle.playerEnergy,56);
  assert.equal(chooseChant(battle,0),false);
+});
+
+test('Supercopa utiliza os adversários próprios em cada ginásio',()=>{
+ const draw=newTournament(()=>.999);
+ const teams=draw.rivals.map(id=>matchTeams(id)[1]);
+ assert.deepEqual(teams.map(t=>t.name),['EFOMM','UFRJ HUMANAS','FAMIPE','UERJ FISIOTERAPIA']);
+ assert.deepEqual(teams.map(t=>t.primary),['#78c9ef','#42cf68','#ffffff','#15974a']);
+ assert.notEqual(teams[2].libero,teams[2].primary);
+});
+
+test('sorteio sem repetição, com dificuldade definida pela rodada e ordem persistente',()=>{
+ const state={...newTournament(()=>0),phase:'map',partyWon:true};
+ assert.notDeepEqual(state.rivals,newTournament(()=>.999).rivals);
+ assert.equal(new Set(state.rivals).size,4);
+ const saved=readTournament({getItem:()=>JSON.stringify(state)});
+ for(const round of tournament.keys()){
+  const fixture=currentFixture({...saved,round});
+  assert.equal(fixture.rivalTeam,state.rivals[round]);
+  assert.equal(fixture.difficulty,round===3?'Difícil':'Normal');
+ }
 });

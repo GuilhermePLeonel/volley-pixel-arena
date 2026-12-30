@@ -37,10 +37,31 @@ function hairMesh(volume,radius,id){
    locks.push(lock);
   }
  }
+ // Stagger the curls along the temples and nape, leaving the eyes clear.
+ if(radius>=.12&&id!=='bahia'){
+  const size=.13+radius*.49;
+  for(let row=0;row<3;row++){
+   for(let i=0;i<19;i++){
+    const a=(i+row*.47)*2*Math.PI/19;
+    const front=Math.cos(a);
+    const wave=Math.sin(i*3.7+row*2.4);
+    const y=.82+volume*.19-row*.244+.044*wave;
+    const hairline=front>.62?.65:front>.22?.42:.17;
+    if(y<hairline)continue;
+    const curl=new THREE.SphereGeometry(1,7,5);
+    const r=size*(1+.13*wave);
+    curl.scale(r*1.16,r,r*1.14);
+    const spread=(row===0?.91:.975)+(id==='gabe'?.045:0);
+    curl.translate(spread*Math.sin(a),y,spread*front);
+    locks.push(curl);
+   }
+  }
+ }
  return mergeGeometries(locks);
 }
-export function faceFor(id){
- if(cache.has(id))return cache.get(id);
+export function faceFor(id,inCourt=false){
+ const key=inCourt?id+'-court':id;
+ if(cache.has(key))return cache.get(key);
  const [volume,radius,beard,glasses,smile,brow]=looks[id]??looks.joao;
  const skin=athleteById(id)?.skin??'#c88c64';
  const hair=id==='bahia'?'#563022':id==='gaga'?'#392521':'#211820';
@@ -68,15 +89,34 @@ export function faceFor(id){
  }
  c.fill();
  if(beard==='full'){
-  c.fillRect(0,76,256,52);
-  oval(64,75,30,22,skin);
-  for(const sign of [-1,1])line(hair,12,64+sign*40,41,64+sign*33,79,64+sign*16,98);
+  // Symmetric cheek curves, joined sideburns and a raised centre under the lip.
+  c.fillStyle=hair;
+  c.beginPath();
+  c.moveTo(0,128);c.lineTo(0,69);c.lineTo(20,49);c.lineTo(27,49);
+  c.bezierCurveTo(30,88,39,105,52,103);
+  c.bezierCurveTo(58,102,57,94,64,94);
+  c.bezierCurveTo(71,94,70,102,76,103);
+  c.bezierCurveTo(89,105,98,88,101,49);
+  c.lineTo(108,49);c.lineTo(128,69);c.lineTo(128,128);
+  c.closePath();c.fill();
  }else if(beard==='goatee'||beard==='chin'){
   c.fillRect(43,113,42,15);
   for(const sign of [-1,1])line(hair,beard==='chin'?6:10,64,114,64+sign*14,113,64+sign*22,104);
   if(beard==='goatee')oval(64,101,5,4,hair);
  }
  for(const sign of [-1,1]){
+  if(inCourt){
+   const x=64+sign*15;
+   line('#100c10',6.5,x-sign*9,45+brow,x,43,x+sign*9,44-brow);
+   oval(x,60,5.9,9.8,'#090810');
+   oval(x-1.5,56,1.8,2.5,'white');
+   if(beard&&beard!=='chin')line(hair,id==='gabe'?4.5:6,64+sign,75,64+sign*8,72,64+sign*14,77);
+   if(glasses){
+    c.strokeStyle='#100e14';c.lineWidth=3.3;c.beginPath();c.roundRect(x-12,49,24,23,5);c.stroke();
+    line('#100e14',3.4,x+sign*12,55,x+sign*24,53);
+   }
+   continue;
+  }
   const x=64+sign*12;
   line(hair,3.5,x-sign*6,47+brow,x,45,x+sign*6,46-brow);
   oval(x,60,3.25,6.4,'#171220');oval(x-.7,57,1,1.65,'white');
@@ -87,14 +127,16 @@ export function faceFor(id){
    line('#ffe7d6',1,x-7,55,x-4,53);
   }
  }
- if(glasses)line('#17121b',3,62,57,66,57);
+ if(glasses)line('#17121b',3,60,57,68,57);
+ if(inCourt){c.translate(64,84);c.scale(1.48,1.26);c.translate(-64,-82);}
  if(smile===2){
   c.fillStyle='#331a25';c.beginPath();c.moveTo(52,80);c.quadraticCurveTo(64,102,76,80);c.fill();
   line('#fff8e9',3,55,81,64,84,73,81);
- }else line('#381b21',2.4,57,82,64,82+6*smile,71,82);
+ }else line(inCourt?'#1b0d13':'#381b21',inCourt?3.9:2.4,57,82,64,82+6*smile,71,82);
  const texture=new THREE.CanvasTexture(canvas);
+ if(inCourt)texture.anisotropy=4;
  texture.colorSpace=THREE.SRGBColorSpace;
  const result={texture,hair,geometry:hairMesh(volume,radius,id)};
- cache.set(id,result);
+ cache.set(key,result);
  return result;
 }
