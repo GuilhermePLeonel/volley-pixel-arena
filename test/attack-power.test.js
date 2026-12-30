@@ -167,3 +167,29 @@ test('rival pode lançar cometa mais rápido na janela alta sem congelar a parti
  for(let i=0;i<24;i++)g.update(frame);
  assert.notEqual(g.ball.x,x);
 });
+
+test('bloqueio cai atrás do atacante, que não rebate antes da cobertura',()=>{
+ for(const team of [0,1])for(const depth of [1.05,4.6]){
+  const g=makeGame(),sign=team?1:-1;
+  const hitter=team?g.players[8]:g.controlled;
+  const blocker=g.players[(1-team)*6+2];
+  Object.assign(hitter,{x:sign*depth,y:1.8,z:0});
+  Object.assign(blocker,{x:-sign*1.04,y:1.25,z:0,actionPose:'block'});
+  Object.assign(g.ball,{live:true,x:hitter.x,y:3,z:0,vx:-sign*20,vy:-1,vz:0});
+  g.hitLock=0;
+  g.trackFlight('attack',hitter,{x:-sign*7,y:.264,z:0});
+  assert.ok(g.tryBlock(team,3,0));
+  assert.ok(g.flight.target.x*sign>depth+1.15);
+  g.hitLock=0;
+  Object.assign(g.ball,{x:hitter.x,y:2.7,z:0,vy:-1});
+  const target={x:-sign*6,z:0};
+  g.aim=target;
+  assert.equal(g.autoContact(),false);
+  assert.equal(g.contact(hitter,target,1),false);
+  const teammate=g.players[team*6+1];
+  Object.assign(teammate,{x:hitter.x,z:0});
+  assert.ok(g.contact(teammate,{x:sign*2,z:0},.45));
+  assert.equal(g.rules.touches,1);
+  assert.equal(g.isBlockedHitter(hitter),false);
+ }
+});

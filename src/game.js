@@ -232,7 +232,11 @@ export class Game{
   const p=this.controlled,b=this.ball;
   return dist(p,b)<=1.15&&b.y>=.65&&b.y<=p.y+2.45;
  }
+ isBlockedHitter(p){
+  return this.flight?.kind==='block'&&this.flight.cover?.playerId===p.id;
+ }
  canReachBall(p){
+  if(this.isBlockedHitter(p))return false;
   const b=this.ball;
   if(!b.live||(p.team?b.x<-.05:b.x>.05))return false;
   if(p.dive){
@@ -259,7 +263,7 @@ export class Game{
  }
  contact(p,target,power,_forced=false,intendedId=null,button=0,setPlan=null){
   const b=this.ball;
-  if(this.hitLock>0||p.hitHold||p.recoil)return false;
+  if(this.hitLock>0||p.hitHold||p.recoil||this.isBlockedHitter(p))return false;
   if(!this.canReachBall(p)){
    if(p===this.controlled)this.message='Aproxime-se da bola para tocar';
    return false;
@@ -436,10 +440,16 @@ export class Game{
   this.startBlueRecoil(defender);
   Object.assign(b,{x:direction*.035,y:crossY,z:crossZ,comet:false,pendingFault:null,
    targetTeam:attackingTeam});
-  const destination={x:direction*clamp(2.75+pace*.12,2.75,4.8),y:.34,z:clamp(crossZ+b.vz*.13,-4.35,4.35)};
+  // Return beyond the hitter, even on attacks from the back row.
+  const hitter=this.players[attack.playerId]??attack.origin;
+  const depth=Math.max(Math.abs(hitter.x)+1.9,clamp(2.75+pace*.12,2.75,4.8));
+  const destination={x:direction*Math.min(8.85,depth),y:groundHeight,
+   z:clamp(hitter.z+(crossZ-hitter.z)*.3,-4.35,4.35)};
   this.trackFlight('block',defender,destination);
   this.flight.cover=attack;
-  launch(b,destination,.76);
+  // Give a high jumper room to descend while the rebound clears the front row.
+  const lift=clamp(((hitter.y??0)-.5)*.135,0,.24);
+  launch(b,destination,clamp(.68+depth*.026,.76,.97)+lift);
   this.markBallImpact(b.vx,b.vy,b.vz,.19);
   this.rules.block(team);this.liberoOverhand=false;this.setTarget=null;
   this.hitLock=.12;defender.actionPose='block';defender.actionTime=.5;
@@ -496,7 +506,7 @@ export class Game{
   this.message=(team===0?'Ponto seu':'Ponto adversário')+' · '+reason;
   this.notify('point',{team});this.timer=2.3;
  }
- autoContact(){let p=this.controlled,b=this.ball;if(!p||p.hitHold||p.recoil||this.liberoOff||this.touchAiming||!b.live||b.targetTeam!==p.team||b.vy>=0||b.y<.45||b.y>2.65+p.y||dist(p,b)>.78||this.hitLock>0||this.rules.last===p.id)return false;let touches=this.rules.side===p.team?this.rules.touches:0;if(touches>=2)return false;let target={...this.aim},other=p.team===0?target.x>0:target.x<0;if(this.contact(p,target,.45,false,null,other?2:0)){this.message=(other?'Devolução automática':touches===0?'Recepção automática':'Levantamento automático');return true}return false}
+ autoContact(){let p=this.controlled,b=this.ball;if(!p||this.isBlockedHitter(p)||p.hitHold||p.recoil||this.liberoOff||this.touchAiming||!b.live||b.targetTeam!==p.team||b.vy>=0||b.y<.45||b.y>2.65+p.y||dist(p,b)>.78||this.hitLock>0||this.rules.last===p.id)return false;let touches=this.rules.side===p.team?this.rules.touches:0;if(touches>=2)return false;let target={...this.aim},other=p.team===0?target.x>0:target.x<0;if(this.contact(p,target,.45,false,null,other?2:0)){this.message=(other?'Devolução automática':touches===0?'Recepção automática':'Levantamento automático');return true}return false}
  diveForward(){
   const p=this.controlled;
   if(!p||this.paused||this.rules.over||this.liberoOff||

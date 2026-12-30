@@ -121,7 +121,7 @@ export function updateAI(game,dt){
   const touches=rules.side===team?rules.touches:0;
   const humanReady=!!human&&!human.dive&&!game.touchAiming&&touches<2&&path.some((q,i)=>
    i>0&&q.t<=.3&&q.y<path[i-1].y&&q.y<2.55&&q.y>.5&&dist(human,q)<.6);
-  const eligible=own.filter(p=>!p.hitHold&&!p.recoil&&(assigned!==null?p===assignedPlayer:p!==human||humanReady));
+  const eligible=own.filter(p=>!game.isBlockedHitter(p)&&!p.hitHold&&!p.recoil&&(assigned!==null?p===assignedPlayer:p!==human||humanReady));
   const flight=game.flight;
   const fromOpponent=flight&&flight.team!==team;
   const reaction=game.difficulty==='Muito difícil'?.08:game.difficulty==='Fácil'?.23:game.difficulty==='Difícil'?.12:.18;
