@@ -21,7 +21,7 @@ const serveAimArc=10;
 const recoilDistance=4.4;
 const recoilFlight=.6;
 const recoilDuration=recoilFlight+1;
-const diveDistance=2.35;
+const diveDistance=3.15;
 const diveSlide=.34;
 const diveDuration=.59;
 const spinByTouch={serve:2.5,attack:3.8,block:2.8,set:1.6,pass:1.7};
@@ -252,8 +252,11 @@ export class Game{
   if(!b.live||(p.team?b.x<-.05:b.x>.05))return false;
   if(p.dive){
    const {elapsed,saved,dx,dz}=p.dive;
-   return !saved&&elapsed>=.065&&elapsed<=.43&&b.y>=groundHeight&&b.y<=1.12&&
-    Math.hypot(b.x-p.x-dx*.52,b.z-p.z-dz*.52)<=.74;
+   if(saved||elapsed<.035||elapsed>.5||b.y<groundHeight||b.y>1.4)return false;
+   // Capsule from the torso to the extended hands, aligned with the dive.
+   const x=b.x-p.x,z=b.z-p.z;
+   const reach=clamp(x*dx+z*dz,0,.8);
+   return Math.hypot(x-dx*reach,z-dz*reach)<=1.02;
   }
   return dist(p,b)<=1.15&&b.y>=.25&&b.y<=3.35+p.y;
  }

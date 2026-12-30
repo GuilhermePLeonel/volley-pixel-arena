@@ -43,3 +43,14 @@ test('mergulho perde a bola fora da direção e respeita a rede',()=>{
  for(let i=0;i<24;i++)game.update(step);
  assert.equal(p.x,-PLAYER_NET_GAP);
 });
+
+test('mergulho alcança ataque distante e deslocado para o lado sem repetir o toque',()=>{
+ const game=match(-4.07,4);
+ Object.assign(game.ball,{y:2.9,vy:-6,gravity:0});
+ assert.ok(game.diveForward());
+ for(let i=0;i<20;i++)game.update(step);
+ assert.ok(game.controlled.dive.saved);
+ assert.ok(game.ball.live&&game.ball.vy>0);
+ assert.equal(game.flight.kind,'pass');
+ assert.equal(game.rules.touches,1);
+});
