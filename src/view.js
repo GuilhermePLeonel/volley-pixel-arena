@@ -1,3 +1,4 @@
+import {BEACH_WIDTH} from './physics.js';
 import {beachArt} from './beach-art.js';
 import {CourtNet} from './net.js';
 import {PowerEffects} from './power-effects.js';
@@ -284,7 +285,7 @@ export class View{
   this.resize();
   const beach=id==='beach';
   this.indoor.visible=!beach;
-  this.net.mesh.scale.z=beach?8/9:1;
+  this.net.mesh.scale.z=beach?BEACH_WIDTH/9:1;
   if(beach&&!this.shore){
    this.shore=beachArt();
    this.scene.add(this.shore);
@@ -321,11 +322,18 @@ export class View{
  resize(){let w=this.host.clientWidth,h=this.host.clientHeight;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.fov=this.venue==='beach'?(w/h<.8?67:48):w/h<.8?55:38;this.camera.updateProjectionMatrix();this.camera.projectionMatrix.elements[0]*=this.venue==='beach'?1:1.16;this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert()}
  updateBallModel(game){
   const {ball}=game;
-  const visible=ball.live||Boolean(game.groundBounce);
+  const holding=game.beach&&!game.drill&&!game.rallyEnded&&!ball.live;
+  const visible=holding||ball.live||Boolean(game.groundBounce);
   this.ball.visible=this.ballShadow.visible=visible;
   if(!visible)return;
   this.ballModel.update(ball,game.clock);
-  this.ballShadow.position.set(ball.x,.1,ball.z);
+  const position=this.ballModel.root.position;
+  if(holding){
+   const server=game.servingPlayer();
+   this.playerMeshes[server.id].model.hands[0].getWorldPosition(position);
+   position.y+=.32;
+  }
+  this.ballShadow.position.set(position.x,.1,position.z);
   this.ballShadow.scale.setScalar(Math.max(.35,1-ball.y*.08));
  }
  followBeach(game,dt){

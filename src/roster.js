@@ -44,3 +44,9 @@ export function drawRivalRoster(random=Math.random){
  const lineup=Array.from({length:6},draw);
  return {lineup,libero:draw(),coach:draw()};
 }
+
+export function beachPartner(playerId,preferredId){
+ const preferred=athleteById(preferredId);
+ if(preferred&&preferred.id!==playerId)return preferred;
+ return athleteById(playerId==='leonel'?'gn':'leonel');
+}

@@ -17,17 +17,17 @@ function pass(g,team,receiver){
  return {setter,mate};
 }
 
-test('areia tem dois por lado, área de 16 × 8 e alternância de saque, inclusive com líbero',()=>{
+test('areia tem dois por lado, área de 18 × 10 e alternância de saque, inclusive com líbero',()=>{
  const g=create({role:'Líbero',athlete:'gabe'});
  assert.equal(g.controlled.athleteId,'gabe');
- assert.ok(g.aimValid({x:8,z:-4}));
- assert.ok(!g.aimValid({x:8.1,z:0}));
- assert.ok(!g.aimValid({x:1,z:4.1}));
+ assert.ok(g.aimValid({x:9,z:-5}));
+ assert.ok(!g.aimValid({x:9.1,z:0}));
+ assert.ok(!g.aimValid({x:1,z:5.1}));
  for(let i=0;i<6;i++){
   g.rules.rotation[0]=i;g.serve();
   assert.deepEqual(g.players.filter(p=>!p.inactive).map(p=>p.id),[0,1,6,7]);
   assert.equal(g.servingPlayer().id,i%2);
-  assert.ok(g.servingPlayer().x<-8);
+  assert.ok(g.servingPlayer().x<-9);
  }
  g.controlled.x=-1.15;
  g.jump(g.controlled);
@@ -100,4 +100,35 @@ test('treinos de areia repetem sem pontos ou troca de lado',()=>{
   assert.deepEqual(g.rules.points,[0,0]);
   assert.equal(g.rules.server,0);
  }
+});
+
+test('dupla escolhida permanece no rodízio e não repete o atleta',()=>{
+ const g=create({partner:'pele'});
+ for(const rotation of [0,1]){
+  g.rules.rotation[0]=rotation;g.serve();
+  assert.equal(g.players[1].athleteId,'pele');
+ }
+ assert.notEqual(create({partner:'leonel'}).players[1].athleteId,'leonel');
+});
+
+test('na areia o sacador anda com a bola atrás da linha até lançar ou sacar',()=>{
+ const g=create();
+ g.keys={d:true,w:true};tick(g,120);
+ assert.ok(g.controlled.x<-9&&g.controlled.z>4.5&&g.controlled.z<5);
+ assert.equal(g.ball.x,g.controlled.x);
+ assert.equal(g.ball.z,g.controlled.z);
+ assert.ok(g.userTouch());
+ assert.ok(g.serveFlight);
+});
+
+test('na areia o primeiro pulo lança e o segundo permite o saque viagem',()=>{
+ const g=create();
+ g.special();
+ assert.ok(g.serveToss);
+ tick(g,48);
+ assert.equal(g.controlled.y,0);
+ g.keys.w=true;tick(g,8);g.special();tick(g,17);
+ g.keys.w=false;tick(g,15);
+ assert.ok(g.userTouch());
+ assert.ok(g.serveFlight);
 });

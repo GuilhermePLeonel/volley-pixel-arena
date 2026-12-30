@@ -1,4 +1,4 @@
-import {BALL_RADIUS,BALL_GRAVITY,clamp,clampPlayerX,dist,floorContactTime,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED,PLAYER_JUMP_SPEED as playerJumpSpeed,PLAYER_JUMP_GRAVITY as jumpGravity} from './physics.js';
+import {BEACH_LENGTH,BEACH_WIDTH,BALL_RADIUS,BALL_GRAVITY,clamp,clampPlayerX,dist,floorContactTime,launch,minimumLandingDepth,shotDuration,shotGravity,stepBall,JUMP_HEIGHT_SCALE,MAX_SPIKE_SPEED,PLAYER_JUMP_SPEED as playerJumpSpeed,PLAYER_JUMP_GRAVITY as jumpGravity} from './physics.js';
 import {Rules} from './rules.js';
 import {makePlayers,updateAI,chooseAIAttackTarget} from './ai.js';
 import {attackOption,isFront,legalReception,officialZone,orient,receptionFormation,rotations,serverIndex,servingFormation,settingZone} from './tactics.js';
@@ -26,9 +26,9 @@ const diveSlide=.34;
 const diveDuration=.59;
 const spinByTouch={serve:2.5,attack:3.8,block:2.8,set:1.6,pass:1.7};
 
-function opponentAim(target,direction,{distance,height,netHeight,arc}){
+function opponentAim(target,direction,{distance,height,netHeight,arc,width=4.5}){
  const minimum=clamp(minimumLandingDepth({distance,height,landingHeight:groundHeight,netHeight,arc}),.5,9);
- return {x:direction*clamp(direction*target.x,minimum,9),z:clamp(target.z,-4.5,4.5)};
+ return {x:direction*clamp(direction*target.x,minimum,9),z:clamp(target.z,-width,width)};
 }
 
 function spikeLandingDepth(ball,direction){
@@ -37,7 +37,7 @@ function spikeLandingDepth(ball,direction){
 }
 
 export class Game{
- constructor(options,notify){this.options=options;this.beach=!!options.beach;this.halfLength=this.beach?8:9;this.halfWidth=this.halfLength/2;this.notify=notify;this.rules=new Rules(options.quick);this.players=makePlayers();
+ constructor(options,notify){this.options=options;this.beach=!!options.beach;this.halfLength=this.beach?BEACH_LENGTH/2:9;this.halfWidth=this.beach?BEACH_WIDTH/2:4.5;this.notify=notify;this.rules=new Rules(options.quick);this.players=makePlayers();
   this.teams=matchTeams(options.rivalTeam);
   this.rivalRoster=drawRivalRoster();
   this.liberoAthletes=[assignAthletes(this.players,options.athlete),this.rivalRoster.libero];
@@ -127,7 +127,7 @@ export class Game{
   const direction=this.rules.server?-1:1;
   if(limitAim)target=opponentAim(target,direction,{
    distance:Math.max(-origin.x*direction,-this.controlled.x*direction),height:origin.y,
-   netHeight:serveNetClearance,arc:serveAimArc,
+   netHeight:serveNetClearance,arc:serveAimArc,width:this.halfWidth,
   });
   if(this.beach)target=this.boundAim(target);
   const x=this.rules.server?Math.min(-.5,target.x):Math.max(.5,target.x);
@@ -363,7 +363,7 @@ export class Game{
    const minimum=clamp(spikeLandingDepth(ball,direction),.5,this.halfLength);
    const depth=direction*target.x;
    destination.x=direction*(p===this.controlled?clamp(depth,minimum,this.halfLength):Math.max(depth,minimum));
-   if(p===this.controlled)destination.z=clamp(target.z,-4.5,4.5);
+   if(p===this.controlled)destination.z=clamp(target.z,-this.halfWidth,this.halfWidth);
    destination.y=groundHeight;
   }
   const jumpingAttackFault=p.role==='Líbero'||
@@ -643,7 +643,8 @@ export class Game{
   if(!ball.live){
    this.updateGroundBounce(dt);
    if(this.awaitUserServe){
-    ball.y=1.8+player.y;
+    if(this.beach)this.walkToServe(dt);
+    else ball.y=1.8+player.y;
     return;
    }
    if(this.training)this.moveControlled(dt);

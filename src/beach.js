@@ -1,5 +1,6 @@
+import {beachPartner} from './roster.js';
 import {Game} from './game.js';
-import {BALL_GRAVITY,clamp,clampPlayerX,dist,launch} from './physics.js';
+import {BEACH_WIDTH,BALL_GRAVITY,clamp,clampPlayerX,dist,launch} from './physics.js';
 
 
 const side=team=>team?1:-1;
@@ -13,7 +14,7 @@ function move(p,target,dt,speed){
  const step=Math.min(d,dt*speed);
  p.facing=Math.atan2(target.z-p.z,target.x-p.x);
  p.x=clampPlayerX(p.x+step*Math.cos(p.facing),p.team);
- p.z=clamp(p.z+step*Math.sin(p.facing),-4.7,4.7);
+ p.z=clamp(p.z+step*Math.sin(p.facing),-BEACH_WIDTH/2-.55,BEACH_WIDTH/2+.55);
  p.anim+=step;p.action='run';
  if(!p.y)p.runUp+=dt;
 }
@@ -38,7 +39,7 @@ export class BeachGame extends Game{
   this.liberoOff=false;
   this.pairs=[this.players.slice(0,2),this.players.slice(6,8)];
   this.duos=this.pairs.flat();
-  this.partnerId=choice==='leonel'?'gn':'leonel';
+  this.partnerId=beachPartner(choice,this.options.partner).id;
   this.drill=this.options.beachDrill;
   const server=this.servingPlayer();
   for(const p of this.players){
@@ -46,9 +47,10 @@ export class BeachGame extends Game{
    if(p.inactive)continue;
    p.athleteId=p.team?p.baseAthleteId:p.index?this.partnerId:choice;
    p.role='Dupla';p.frontRow=true;
-   p.x=side(p.team)*(p===server?8.85:4.7);
-   p.z=(p.index?1:-1)*1.9;
-   p.action=p===server?'serve-ready':'idle';
+   p.x=side(p.team)*(p===server?this.halfLength+.95:5.2);
+   p.z=(p.index?1:-1)*2.3;
+   p.action=p===server&&!this.drill?'serve-ready':'idle';
+   p.actionPose=null;
   }
   Object.assign(this.ball,{x:server.x,z:server.z});
   this.awaitUserServe=server===this.controlled;
@@ -60,6 +62,19 @@ export class BeachGame extends Game{
    Object.assign(this.controlled,{x:this.drill==='second'?-2:-4.8,z:-1});
    Object.assign(this.players[1],{x:-5.8,z:2});
   }
+ }
+ walkToServe(dt){
+  const p=this.controlled;
+  const input=this.movementIntent();
+  const x=p.x,z=p.z;
+  if(input){
+   p.x=clamp(x+input.x*input.speed*dt,-10.4,-this.halfLength-.18);
+   p.z=clamp(z+input.z*input.speed*dt,-this.halfWidth+.15,this.halfWidth-.15);
+  }
+  const moved=Math.hypot(p.x-x,p.z-z);
+  p.anim+=moved;
+  p.action=moved>.0001?'serve-walk':'serve-ready';
+  Object.assign(this.ball,{x:p.x,y:1.8,z:p.z});
  }
  servingPlayer(){return this.players[this.rules.server*6+this.rules.rotation[this.rules.server]%2]}
  serveFault(){return null}
@@ -94,11 +109,11 @@ export class BeachGame extends Game{
   let plan=null;
   if(!spike&&n<3){
    // Take a snapshot exactly once. Nothing in the flight tracks the runner afterwards.
-   target=n===2?aimAt(mate):{x:side(p.team)*clamp(Math.abs(mate.x),1.6,5.5),z:clamp(mate.z,-3.6,3.6)};
+   target=n===2?aimAt(mate):{x:side(p.team)*clamp(Math.abs(mate.x),1.6,6.2),z:clamp(mate.z,-4.6,4.6)};
    if(n===2)plan={height:2.2,time:1.48,kind:'Meio do caminho'};
    button=0;
   }else{
-   target={x:-side(p.team)*clamp(Math.abs(target.x),.6,7.95),z:clamp(target.z,-3.95,3.95)};
+   target={x:-side(p.team)*clamp(Math.abs(target.x),.6,this.halfLength-.05),z:clamp(target.z,.05-this.halfWidth,this.halfWidth-.05)};
   }
   const ok=super.contact(p,target,power,forced,mate.id,button,plan);
   if(!ok)return false;
@@ -134,7 +149,7 @@ export class BeachGame extends Game{
     move(p,{x:sign*3.6,z:p.z},dt,speed);
    }else{
     const block=!this.drill&&p.team!==team&&p.index===0&&n===3&&this.setTarget&&Math.abs(this.setTarget.x)<2.8;
-    move(p,block?{x:sign*1.04,z:this.setTarget.z}:{x:sign*(p.index?5.3:3.75),z:(p.index?1:-1)*1.85},dt,speed);
+    move(p,block?{x:sign*1.04,z:this.setTarget.z}:{x:sign*(p.index?6:4.1),z:(p.index?1:-1)*2.25},dt,speed);
     if(block&&target.time<.34&&!p.y&&!p.vy){
      this.jump(p);p.actionPose='block';p.actionTime=.7;
     }
@@ -149,7 +164,7 @@ export class BeachGame extends Game{
   if(n<3){
    if(b.y<=(n===2?2.12:1.86))this.contact(chosen,target,.45,true,null,2);
   }else if(b.y<=3.6&&this.canReachBall(chosen)){
-   const aim={x:-side(team)*(5.75+Math.random()*1.95),z:Math.random()*6.6-3.3};
+   const aim={x:-side(team)*(6.2+Math.random()*2.25),z:Math.random()*8.4-4.2};
    const strong=chosen.y>1.4&&b.y>3.25;
    this.contact(chosen,aim,strong&&Math.random()<.34?1:.7,true,null,strong?0:2);
   }

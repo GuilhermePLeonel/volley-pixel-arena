@@ -216,7 +216,18 @@ export class PlayerModel {
   else if(action==='dive')sample(diveMotion,t,target);
   else if(blocking&&justHit&&flight.kind==='block')sample(blockContact,t,target);
   else if(airborne||p.jumpProgress!=null)sample(blocking?blockMotion:jumpMotion,jump,target);
-  else if(p.action==='serve-ready')target.set(serveHold);
+  else if(p.action==='serve-ready'||p.action==='serve-walk'){
+   target.set(serveHold);
+   if(p.role==='Dupla'){
+    target[3]=-.62;target[4]=.12;target[5]=.32;
+   }
+   if(p.action==='serve-walk'){
+    const step=Math.sin(p.anim*3.7);
+    target[10]+=.19*Math.max(0,step);target[11]+=.32*step;
+    target[13]+=.19*Math.max(0,-step);target[14]-=.32*step;
+    target[8]-=.25*step;
+   }
+  }
   else if(p.action==='run'){
    const stride=Math.sin(p.anim*3.7);
    target.set(ready);

@@ -8,7 +8,7 @@ import {clamp} from './physics.js';
 import {courtAim,installTouchControls} from './touch-controls.js';
 import {playExplosion} from './audio.js';
 import {playVictory,victoryMarkup} from './celebration.js';
-import {athleteById} from './roster.js';
+import {athleteById,beachPartner} from './roster.js';
 import {homeTeam,opponents} from './teams.js';
 import {drills,serveGuide} from './training-options.js';
 import rinoIcon from './assets/volley-rino.png';
@@ -73,6 +73,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
 <dialog id="beachHelp" aria-labelledby="beachHelpTitle">
  <h2 id="beachHelpTitle">JOGADAS DA DUPLA</h2>
  <dl>
+ <dt>SAQUE</dt><dd>Ande atrás da linha de fundo. Bata para sacar parado ou use o pulo para lançar, pule de novo e bata no alto.</dd>
  <dt>1 · RECEPÇÃO</dt><dd>Entre sob a bola para passar. Quem recebe vai atacar. Avance para a rede enquanto a dupla se prepara.</dd>
  <dt>2 · LEVANTAMENTO</dt><dd>Se a dupla recebeu, vá ao círculo branco. Basta ficar sob a bola. O alvo fica a meio caminho entre o parceiro e a rede, na mesma direção lateral. Ele não se move depois do toque.</dd>
  <dt>ATAQUE DE SEGUNDA</dt><dd>Passe perto da rede? Salte e bata antes do toque automático. Se errar, fique sob a bola para ainda levantar.</dd>
@@ -81,9 +82,10 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
 </dialog>
 <dialog id="beachMenu" aria-labelledby="beachTitle">
  <form method="dialog"><button aria-label="Voltar ao menu">×</button></form>
- <small>AREIA · DUPLAS · 16 × 8 M</small>
+ <small>AREIA · DUPLAS · 18 × 10 M</small>
  <h2 id="beachTitle">VÔLEI DE PRAIA</h2>
  <p id="beachTeams"></p>
+ <button id="choosePartner" type="button" aria-haspopup="dialog"><i id="partnerIcon"></i><span>SUA DUPLA<strong id="partnerName"></strong></span><b>TROCAR ↗</b></button>
  <button class="primary" data-mode="beach">JOGAR 2×2 ↗</button>
  <h3>TREINO DE DUPLAS</h3>
  <p>Sem placar. Escolha um exercício para repetir.</p>
@@ -288,7 +290,15 @@ function updateAthleteCard(athlete){
  $('athletePosition').textContent=athlete.role;
 }
 updateAthleteCard(selectedAthlete);
-installPicker($,()=>selectedAthlete,updateAthleteCard);
+const openPicker=installPicker($,()=>selectedAthlete,updateAthleteCard);
+let partner=beachPartner(selectedAthlete.id);
+function showPartner(athlete){
+ partner=beachPartner(selectedAthlete.id,athlete.id);
+ portrait($('partnerIcon'),partner);
+ $('partnerName').textContent=partner.name;
+ $('beachTeams').textContent=selectedAthlete.name+' e '+partner.name+' × '+$('rivalTeam').selectedOptions[0].text;
+}
+$('choosePartner').onclick=()=>openPicker(partner,showPartner,selectedAthlete.id);
 $('rivalTeam').replaceChildren(...opponents.map(team=>new Option(team.name,team.id)));
 
 function showMatchTeams([home,rival]){
@@ -350,7 +360,7 @@ async function start(nextMode){
   setLoadProgress(15,'Preparando os times');
   const stage=fixture??(nextMode==='career'?career[progress.stage]:null);
   const GameType=beach?engine.BeachGame:training?engine.TrainingGame:engine.Game;
-  const nextGame=new GameType({beachDrill:beach?nextMode.split('-')[1]:null,role:selectedAthlete.role,athlete:selectedAthlete.id,difficulty:stage?.difficulty??$('difficulty').value,
+  const nextGame=new GameType({partner:beach?partner.id:null,beachDrill:beach?nextMode.split('-')[1]:null,role:selectedAthlete.role,athlete:selectedAthlete.id,difficulty:stage?.difficulty??$('difficulty').value,
    quick:stage?true:$('quick').checked,rivalTeam:stage?.rivalTeam??$('rivalTeam').value},sound);
   nextGame.xandao=progress.xandao&&isQuickMatch(nextMode,nextGame.rules.quick);
   if(training){
@@ -429,7 +439,7 @@ $('beachTip').onclick=()=>{
 };
 $('beachHelp').onclose=()=>{game.paused=false;resetInput()};
 $('beach').onclick=()=>{
- $('beachTeams').textContent=selectedAthlete.name+' e '+(selectedAthlete.id==='leonel'?'GN':'Leonel')+' × '+$('rivalTeam').selectedOptions[0].text;
+ showPartner(partner);
  $('beachMenu').showModal();
 };
 for(const button of $('beachMenu').querySelectorAll('[data-mode]'))button.onclick=()=>{
@@ -502,12 +512,12 @@ function canPlay(){return active&&!$('matchLoader').open&&!game.paused&&!game.ru
 function setAim(x,y,mobile=false){
  const point=view.pointer(x,y);
  if(!point)return;
- const aim=mobile?courtAim(point):{x:clamp(point.x,-12,12),z:clamp(point.z,-7,7)};
+ const aim=game.beach?point:mobile?courtAim(point):{x:clamp(point.x,-12,12),z:clamp(point.z,-7,7)};
  game.aim=game.beach?game.boundAim(aim):game.training?game.aimForDrill(aim):aim;
  }
 function beginAim(){
  if(!canPlay())return false;
- game.aim=courtAim(game.aim);
+ game.aim=game.boundAim(game.aim);
  game.touchAiming=true;
  return true;
 }
@@ -520,7 +530,7 @@ function endAim(){
 function togglePause(){if(!active||!$('result').classList.contains('hidden'))return;game.paused=!game.paused;$('pause').classList.toggle('hidden',!game.paused)}
 function moveAim(x,y,dt){
  const angle=game.cameraYaw||0;
- const aim=courtAim({
+ const aim=game.boundAim({
   x:game.aim.x+(-y*Math.cos(angle)+x*Math.sin(angle))*18*dt,
   z:game.aim.z+(y*Math.sin(angle)+x*Math.cos(angle))*18*dt,
  });
@@ -601,6 +611,7 @@ function matchHint(){
  if(game.rules.over||warmup>0)return '';
  if(game.liberoOff)return 'AGUARDE O RETORNO DO LÍBERO';
  if(game.controlled.recoil)return 'RECUPERANDO DO IMPACTO';
+ if(game.beach&&game.awaitUserServe&&!game.serveToss)return touchLayout.matches?'ANDE · LANÇAR OU TOCAR PARA SACAR':'WASD PARA ANDAR · ESPAÇO LANÇA · CLIQUE SACA';
  if(game.beach&&!game.awaitUserServe){
   if(game.ball.live&&game.ball.targetTeam===0){
    if(game.rules.last===game.controlled.id)return game.nextTouchNumber()===2?'AVANCE · SUA DUPLA VAI LEVANTAR':'CUBRA O ATAQUE DA DUPLA';

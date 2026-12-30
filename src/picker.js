@@ -22,7 +22,8 @@ export function installPicker($,current,update){
  <button id="confirmPlayer">CONFIRMAR ATLETA <span>↗</span></button></div>
  <div class="playerStage"><div id="figure"></div><strong id="draftName" aria-live="polite"></strong><small id="draftRole"></small></div></section>`;
  document.body.append(dialog);
- let selected,preview,loading;
+ let selected,preview,loading,excluded,confirm;
+ const available=role=>athletesForRole(role).filter(a=>a.id!==excluded);
  function pick(athlete){
   selected=athlete;
   $('draftName').textContent=athlete.name;
@@ -40,6 +41,8 @@ export function installPicker($,current,update){
    portrait(image,a);
    const [,,w,h]=a.portrait??[0,0,1,1];
    image.style.width=Math.min(100,120*w/h)+'%';
+   button.disabled=a.id===excluded;
+   if(button.disabled)button.lastChild.textContent='VOCÊ';
    button.onclick=()=>pick(a);
    return button;
   }));
@@ -48,11 +51,11 @@ export function installPicker($,current,update){
  for(const role of ['Ponteiro','Levantador','Oposto','Central','Líbero']){
   const button=document.createElement('button');
   button.textContent=button.value=role;
-  button.onclick=()=>filter(athletesForRole(button.value)[0]);
+  button.onclick=()=>filter(available(button.value)[0]);
   $('positions').append(button);
  }
  function step(n){
-  const list=athletesForRole(selected.role);
+  const list=available(selected.role);
   pick(list[(list.indexOf(selected)+n+list.length)%list.length]);
  }
  $('prevPlayer').onclick=()=>step(-1);
@@ -69,12 +72,17 @@ export function installPicker($,current,update){
  $('closePicker').onclick=()=>dialog.close();
  dialog.onclose=()=>preview?.stop();
  $('confirmPlayer').onclick=()=>{
-  update(selected);
+  if(selected.id===excluded)return;
+  confirm(selected);
   dialog.close();
  };
- async function open(){
+ async function open(initial=current(),onConfirm=update,exclude=null){
+  excluded=exclude;
+  confirm=onConfirm;
+  $('pickerTitle').querySelector('em').textContent=exclude?'SUA DUPLA':'SEU ATLETA';
+  $('confirmPlayer').firstChild.textContent=exclude?'CONFIRMAR DUPLA ':'CONFIRMAR ATLETA ';
   dialog.showModal();
-  filter(current());
+  filter(initial);
   if(preview)return;
   $('figure').textContent='CARREGANDO 3D…';
   try{
@@ -88,6 +96,7 @@ export function installPicker($,current,update){
   }
  }
  const card=document.querySelector('.athlete-card');
- card.onclick=open;
+ card.onclick=()=>open();
  card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
+ return open;
 }

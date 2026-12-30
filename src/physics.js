@@ -1,3 +1,4 @@
+export const BEACH_LENGTH=18, BEACH_WIDTH=10;
 export const BALL_RADIUS=.264;
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
