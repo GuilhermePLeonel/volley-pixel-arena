@@ -540,13 +540,13 @@ export class Game{
   this.notify('point',{team});this.timer=2.3;
  }
  autoContact(){let p=this.controlled,b=this.ball;if(!p||this.isBlockedHitter(p)||p.hitHold||p.recoil||this.liberoOff||this.touchAiming||!b.live||b.targetTeam!==p.team||b.vy>=0||b.y<.45||b.y>2.65+p.y||dist(p,b)>.78||this.hitLock>0||this.rules.last===p.id)return false;let touches=this.rules.side===p.team?this.rules.touches:0;if(touches>=2)return false;let target={...this.aim},other=p.team===0?target.x>0:target.x<0;if(this.contact(p,target,.45,false,null,other?2:0)){this.message=(other?'Devolução automática':touches===0?'Recepção automática':'Levantamento automático');return true}return false}
- diveForward(){
+ diveForward(roll){
   const p=this.controlled;
   if(!p||this.paused||this.rules.over||this.liberoOff||
      !this.ball.live||this.serveToss||p.inactive||p.hitHold||p.recoil||p.dive||p.y>.03||p.vy!==0)return false;
   const movement=this.movementIntent();
   const dx=movement?.x??Math.cos(p.facing),dz=movement?.z??Math.sin(p.facing);
-  p.dive={x:p.x,z:p.z,dx,dz,elapsed:0,progress:0,saved:false,roll:Math.random()<.5,
+  p.dive={x:p.x,z:p.z,dx,dz,elapsed:0,progress:0,saved:false,roll:roll??(Math.random()<.5),
    targetX:clampPlayerX(p.x+dx*DIVE_DISTANCE,p.team,this.halfLength,this.runoff),targetZ:clamp(p.z+dz*DIVE_DISTANCE,-5.6,5.6)};
   Object.assign(p,{attackJump:false,jumpProgress:null,runUp:0,runningTakeoff:false,
    facing:Math.atan2(dz,dx),action:p.dive.roll?'Rolamento':'Mergulho',actionPose:'dive',actionTime:.55});

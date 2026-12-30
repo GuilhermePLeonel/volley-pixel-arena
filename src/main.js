@@ -5,7 +5,7 @@ import petition from './assets/xandao-abaixo-assinado.png';
 import './style.css';
 import {rotations} from './tactics.js';
 import {clamp,BEACH_LENGTH,BEACH_WIDTH} from './physics.js';
-import {courtAim,installTouchControls} from './touch-controls.js';
+import {courtAim,installTouchControls,mobileAction} from './touch-controls.js';
 import {playExplosion} from './audio.js';
 import {playVictory,victoryMarkup} from './celebration.js';
 import {athleteById,beachPartner} from './roster.js';
@@ -57,14 +57,14 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
    <div id="joystick" class="joystick" role="application" aria-label="Analógico para andar e correr"><span class="joystick-cross"></span><span class="joystick-knob" id="joystickKnob"></span></div>
   </div>
   <div class="action-controls">
-   <span class="touch-aim-help">ARRASTE PARA MIRAR</span>
+   <span class="touch-aim-help" id="touchHelp">ARRASTE PARA MIRAR</span>
    <div class="action-buttons">
     <button id="jumpTouch" class="touch-button jump-touch" type="button" aria-label="Pular ou mergulhar">PULAR</button>
     <button id="attackTouch" class="touch-button attack-touch" aria-label="Tocar na bola. Arraste para ajustar a mira"><span id="aimKnob" class="aim-knob"><span>TOCAR</span></span></button>
    </div>
   </div>
  </div>
-</div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupPause" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Toque no botão maior para bater ou arraste nele para ajustar a mira antes de soltar. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Mire no chão com o mouse e clique com o botão esquerdo para tocar. Use o botão direito para mergulhar na direção do movimento.</p><p>No chão, o toque para o outro lado sai como largada. No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O contorno dourado indica o ápice. Para a cortada especial, corra antes de pular e acerte no ápice. No saque, o brilho indica a janela de força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
+</div><div class="corner-label">VOLLEY RINO <span>✳</span> TEMPORADA 01</div><div id="pause" class="modal hidden"><div><small>TEMPO TÉCNICO</small><h2>JOGO PAUSADO</h2><button id="resume" class="primary">CONTINUAR</button><button id="restart" class="secondary">NOVA PARTIDA</button><button id="back" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupPause" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div></div><div id="help" class="modal hidden"><div><small>GUIA RÁPIDO</small><h2>COMO JOGAR</h2><p class="touch-guide">No celular, arraste o analógico à esquerda para andar ou correr. Toque em PULAR para saltar ou mergulhar como líbero. Nas partidas, use ROLAR no chão para defender na direção do analógico. A partir do segundo toque da equipe, pule e use ATACAR. Arraste para mirar e solte para bater. Você também pode tocar na quadra para mirar.</p><p class="desktop-guide"><b>W A S D</b> move em velocidade máxima em relação à câmera. <b>Espaço</b> salta ou mergulha.</p><p class="desktop-guide">Mire no chão com o mouse e clique com o botão esquerdo para tocar. Use o botão direito para mergulhar na direção do movimento.</p><p>No chão, o toque para o outro lado sai como largada. No ar, a batida é média. Acerte a bola no topo do salto para a cortada máxima e o rastro de cometa. O contorno dourado indica o ápice. Para a cortada especial, corra antes de pular e acerte no ápice. No saque, o brilho indica a janela de força máxima.</p><p>Nos dois primeiros contatos, a bola em queda sobe automaticamente quando entra no seu alcance. O terceiro toque é manual. O círculo verde marca o destino do levantamento e o rótulo identifica quem deve atacar.</p><button id="closeHelp" class="primary">ENTENDI</button></div></div>
 <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div>
  <h2 id="resultTitle"></h2><div id="resultContent"></div>
  <div class="result-actions"><button id="resultNext" class="primary"></button><button id="resultBack" class="textbtn">VOLTAR AO MENU</button><button id="cancelCupResult" class="textbtn hidden" type="button">CANCELAR SUPERCOPA</button></div>
@@ -76,10 +76,11 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
  <dt>SAQUE</dt><dd>Você tem 10 s para sacar e pode recuar 5 m. Os bots têm até 8 s. Bata para sacar parado ou use o pulo para lançar, pule de novo e bata no alto.</dd>
  <dt>DEFESA</dt><dd>Após o golpe, a mira vermelha indica onde a bola vai cair. Um fecha a rede, o outro cobre o fundo. A defesa automática só funciona no chão.</dd>
  <dt>BLOQUEIO</dt><dd>No computador, pule junto à rede e segure o botão direito no ar. Use A ou D para direcionar as mãos.</dd>
+ <dt>CELULAR</dt><dd>No chão, use ROLAR na direção do analógico. A partir do segundo toque da dupla, pule e use ATACAR.</dd>
  <dt>1 · RECEPÇÃO</dt><dd>Entre sob a bola para passar. Quem recebe vai atacar. Avance para a rede enquanto a dupla se prepara.</dd>
  <dt>2 · LEVANTAMENTO</dt><dd>Se a dupla recebeu, vá ao círculo branco. Basta ficar sob a bola. O alvo fica a meio caminho entre o parceiro e a rede, na mesma direção lateral. Ele não se move depois do toque.</dd>
  <dt>ATAQUE DE SEGUNDA</dt><dd>Passe perto da rede? Salte e bata antes do toque automático. Se errar, fique sob a bola para ainda levantar.</dd>
- <dt>3 · FINALIZAÇÃO</dt><dd>Vá ao alvo verde, pule e bata no alto com o clique esquerdo ou o botão TOCAR. O terceiro toque é manual.</dd>
+ <dt>3 · FINALIZAÇÃO</dt><dd>Vá ao alvo verde, pule e bata no alto com o clique esquerdo ou o botão ATACAR. O terceiro toque é manual.</dd>
  </dl><form method="dialog"><button class="primary">VOLTAR AO JOGO</button></form>
 </dialog>
 <dialog id="beachMenu" aria-labelledby="beachTitle">
@@ -111,6 +112,7 @@ app.innerHTML=`<div id="stage"></div><div class="grain"></div><header class="top
    </div>
    <progress id="loadProgress" max="100" value="0" aria-label="Preparação da partida" aria-describedby="loadDetail"></progress>
   </div>
+  <p id="loadError" class="hidden" role="alert"></p>
   <div id="loadActions" class="hidden">
    <button id="loadStart" class="primary hidden" type="button">COMEÇAR JOGO</button>
    <button id="loadRetry" class="primary" type="button">TENTAR DE NOVO</button>
@@ -334,7 +336,18 @@ function beginPlay(){
  requestAnimationFrame(frame);
 }
 
-async function start(nextMode){
+// A tab open across a deployment can still point at deleted, hashed bundles.
+function refreshMatch(nextMode){
+ const url=new URL(location.href);
+ url.searchParams.set('reloadMatch',Date.now());
+ try{
+  sessionStorage.setItem('matchRetry',JSON.stringify({mode:nextMode,athlete:selectedAthlete.id,
+   partner:partner.id,rival:$('rivalTeam').value,level:$('difficulty').value,quick:$('quick').checked}));
+ }catch{}
+ location.replace(url);
+}
+
+async function start(nextMode,recovered=false){
  if(loading)return;
  if(nextMode==='career'&&progress.stage===career.length){showPodium();return;}
  const fixture=nextMode==='supercopa'?cup?.fixture():null;
@@ -342,6 +355,8 @@ async function start(nextMode){
  loading=true;
  const loader=$('matchLoader');
  loader.classList.remove('is-ready');
+ $('loadError').classList.add('hidden');
+ let stageName='arquivos do jogo';
  $('loadTitle').textContent='Preparando a quadra';
  $('loadStatus').classList.remove('hidden');
  $('loadActions').classList.add('hidden');
@@ -359,6 +374,7 @@ async function start(nextMode){
    new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))),
    beach?import('./beach.js'):training?import('./training.js'):import('./game.js'),import('./view.js'),import('./tactical-debug.js'),
   ]);
+  stageName='times';
   setLoadProgress(15,'Preparando os times');
   const stage=fixture??(nextMode==='career'?career[progress.stage]:null);
   const GameType=beach?engine.BeachGame:training?engine.TrainingGame:engine.Game;
@@ -371,19 +387,23 @@ async function start(nextMode){
    $('trainingHelp').open=false;
   }
 
-  if(view)await view.prepareMatch(nextGame,reportMatchAssets);
-  else{
-   view=await View.create($('stage'),nextGame,reportMatchAssets);
+  stageName='gráficos 3D';
+  if(!view){
+   view=new View($('stage'),nextGame.players);
    bindCourtInput(view.renderer.domElement);
    tactics=installTacticalPanel({getGame:()=>game,isActive:()=>active&&!game?.training&&!game?.beach,resetInput:()=>{
     touch.reset();game.keys={};game.paused=false;$('pause').classList.add('hidden');
    }});
   }
+  stageName='imagens da partida';
+  await view.prepareMatch(nextGame,reportMatchAssets);
+  stageName='quadra';
   setLoadProgress(90,'Montando a quadra');
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   view.resetMatchArt(nextGame);
   view.setVenue(beach?'beach':fixture?.id);
   view.render(nextGame,nextGame.xandao?0:null);
+  if(view.renderer.getContext().isContextLost())throw new Error('WebGL interrompido');
   game=nextGame;
   mode=nextMode;
   resultHandled=false;
@@ -422,11 +442,22 @@ async function start(nextMode){
   }
  }catch(error){
   console.error('Erro ao preparar a partida',error);
+  const modules=stageName==='arquivos do jogo';
+  const graphics=/webgl/i.test(error?.message);
+  if(modules&&!recovered&&navigator.onLine&&nextMode.startsWith('beach')){
+   refreshMatch(nextMode);
+   return;
+  }
+  $('loadError').textContent=!navigator.onLine?'Sem conexão. Reconecte-se e tente de novo.':
+   graphics?'O navegador não conseguiu iniciar o WebGL 2. Feche outras abas e tente novamente.':
+   modules?'Falha ao baixar os arquivos do jogo. Tente de novo para atualizar a página.':
+   'Etapa: '+stageName+' · '+(error?.message||'Falha ao carregar um recurso.').slice(0,120);
+  $('loadError').classList.remove('hidden');
   $('loadTitle').textContent='Não foi possível carregar a partida';
   $('loadStatus').classList.add('hidden');
   $('loadRetry').classList.remove('hidden');
   $('loadActions').classList.remove('hidden');
-  $('loadRetry').onclick=()=>start(nextMode);
+  $('loadRetry').onclick=()=>(modules||graphics)&&nextMode!=='supercopa'?refreshMatch(nextMode):start(nextMode);
   $('loadRetry').focus();
  }finally{
   loading=false;
@@ -519,18 +550,28 @@ function setAim(x,y,mobile=false){
  }
 function beginAim(){
  if(!canPlay())return false;
+ const action=mobileAction(game);
+ if(action==='ROLAR'){
+  game.diveForward(true);
+  return false;
+ }
+ if(action==='PASSE')return false;
+ if(action==='BLOQ.')return game.beginBlock();
  game.aim=game.boundAim(game.aim);
  game.touchAiming=true;
  return true;
 }
-function cancelAim(){if(game)game.touchAiming=false}
+function cancelAim(){
+ if(game){game.touchAiming=false;game.releaseBlock?.()}
+}
 function endAim(){
- if(!game.touchAiming)return;
+ const aiming=game.touchAiming;
  cancelAim();
- if(canPlay())game.userTouch();
+ if(aiming&&canPlay()&&['SACAR','TOCAR','ATACAR'].includes(mobileAction(game)))game.userTouch();
 }
 function togglePause(){if(!active||!$('result').classList.contains('hidden'))return;game.paused=!game.paused;$('pause').classList.toggle('hidden',!game.paused)}
 function moveAim(x,y,dt){
+ if(!game.touchAiming)return;
  const angle=game.cameraYaw||0;
  const aim=game.boundAim({
   x:game.aim.x+(-y*Math.cos(angle)+x*Math.sin(angle))*18*dt,
@@ -603,6 +644,15 @@ function updateHUD(){
  $('playAgain').classList.toggle('hidden',!rules.over);
  const hint=matchHint();
  if($('hint').textContent!==hint)$('hint').textContent=hint;
+ const action=mobileAction(game);
+ const label=$('aimKnob').firstElementChild;
+ if(label.textContent!==action){
+  label.textContent=action;
+  const help=action==='ROLAR'?'DIRECIONE E ROLE':action==='PASSE'?'PASSE AUTOMÁTICO':
+   action==='BLOQ.'?'SEGURE PARA BLOQUEAR':'ARRASTE PARA MIRAR';
+  $('touchHelp').textContent=help;
+  $('attackTouch').setAttribute('aria-label',action+' · '+help);
+ }
  const jump=$('jumpTouch');
  const jumpLabel=game.awaitUserServe&&!game.serveToss?'LANÇAR':'PULAR';
  if(jump.textContent!==jumpLabel){
@@ -615,7 +665,7 @@ function matchHint(){
  if(game.rules.over||warmup>0)return '';
  if(game.liberoOff)return 'AGUARDE O RETORNO DO LÍBERO';
  if(game.controlled.recoil)return 'RECUPERANDO DO IMPACTO';
- if(game.beach&&game.awaitUserServe&&!game.serveToss)return touchLayout.matches?'ANDE · LANÇAR OU TOCAR PARA SACAR':'WASD PARA ANDAR · ESPAÇO LANÇA · CLIQUE SACA';
+ if(game.beach&&game.awaitUserServe&&!game.serveToss)return touchLayout.matches?'ANDE · LANCE OU SAQUE':'WASD PARA ANDAR · ESPAÇO LANÇA · CLIQUE SACA';
  if(game.beach&&!game.awaitUserServe){
   if(!touchLayout.matches&&game.canDirectBlock())return 'SEGURE O BOTÃO DIREITO · A / D MOVEM AS MÃOS';
   if(game.rivalAim&&game.serveFlight)return 'MIRA VERMELHA · POSICIONE-SE PARA RECEBER';
@@ -631,6 +681,7 @@ function matchHint(){
  if(game.drill==='block')return touchLayout.matches?'ALINHE NA REDE · TOQUE EM PULAR':'ALINHE NA REDE · ESPAÇO PARA BLOQUEAR';
  if(touchLayout.matches){
   if(game.awaitUserServe)return game.serveToss?'PULAR PARA ALCANÇAR · TOCAR PARA BATER':'TOQUE PARA SACAR · LANCE PARA O SAQUE VIAGEM';
+  if(!game.training)return 'ROLE PARA DEFENDER · PULE PARA ATACAR';
   return 'TOQUE PARA BATER · ARRASTE PARA MIRAR';
  }
  if(game.awaitUserServe)return game.serveToss?'ESPAÇO PARA SALTAR · CLIQUE AO ALCANÇAR A BOLA':'CLIQUE PARA SACAR · ESPAÇO PARA LANÇAR';
@@ -663,4 +714,22 @@ function frame(now){
 }
 if(import.meta.env.DEV&&new URLSearchParams(location.search).get('preview')==='career-win'){
  showPodium({preview:true});
+}
+
+const retryUrl=new URL(location.href);
+if(retryUrl.searchParams.has('reloadMatch')){
+ retryUrl.searchParams.delete('reloadMatch');
+ history.replaceState(history.state,'',retryUrl);
+ try{
+  const retry=JSON.parse(sessionStorage.getItem('matchRetry'));
+  sessionStorage.removeItem('matchRetry');
+  if(retry&&['match','training','career','beach','beach-receive','beach-set','beach-second'].includes(retry.mode)){
+   updateAthleteCard(athleteById(retry.athlete)??selectedAthlete);
+   $('rivalTeam').value=retry.rival;
+   $('difficulty').value=retry.level;
+   $('quick').checked=retry.quick;
+   showPartner(athleteById(retry.partner)??partner);
+   start(retry.mode,true);
+  }
+ }catch(error){console.warn('Não foi possível retomar a seleção',error)}
 }

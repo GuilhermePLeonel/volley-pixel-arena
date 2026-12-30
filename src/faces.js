@@ -112,7 +112,7 @@ export function faceFor(id,inCourt=false){
    oval(x-1.5,56,1.8,2.5,'white');
    if(beard&&beard!=='chin')line(hair,id==='gabe'?4.5:6,64+sign,75,64+sign*8,72,64+sign*14,77);
    if(glasses){
-    c.strokeStyle='#100e14';c.lineWidth=3.3;c.beginPath();c.roundRect(x-12,49,24,23,5);c.stroke();
+    c.strokeStyle='#100e14';c.lineWidth=3.3;c.beginPath();(c.roundRect??c.rect).call(c,x-12,49,24,23,5);c.stroke();
     line('#100e14',3.4,x+sign*12,55,x+sign*24,53);
    }
    continue;
@@ -122,7 +122,7 @@ export function faceFor(id,inCourt=false){
   oval(x,60,3.25,6.4,'#171220');oval(x-.7,57,1,1.65,'white');
   if(beard&&beard!=='chin')line(hair,id==='gabe'?1.8:3.6,64+sign,74,64+sign*6,73,64+sign*10,77);
   if(glasses){
-   c.strokeStyle='#17121b';c.lineWidth=2.8;c.beginPath();c.roundRect(x-10,50,20,19,4);c.stroke();
+   c.strokeStyle='#17121b';c.lineWidth=2.8;c.beginPath();(c.roundRect??c.rect).call(c,x-10,50,20,19,4);c.stroke();
    line('#17121b',2.8,x+sign*10,55,x+sign*29,53);
    line('#ffe7d6',1,x-7,55,x-4,53);
   }

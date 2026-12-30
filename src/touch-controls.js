@@ -4,6 +4,15 @@ export function courtAim({x,z}){
  return {x:clamp(x,-9,9),z:clamp(z,-4.5,4.5)};
 }
 
+export function mobileAction(game){
+ if(game.awaitUserServe)return 'SACAR';
+ if(game.training)return 'TOCAR';
+ const p=game.controlled;
+ if((p.y===0&&p.vy===0)||p.dive)return 'ROLAR';
+ if(game.ball.targetTeam===p.team&&game.nextTouchNumber()>=2)return 'ATACAR';
+ return game.beach&&game.canDirectBlock()?'BLOQ.':'PASSE';
+}
+
 // A circular dead zone keeps both analog controls still near their centres.
 export function joystickVector(dx,dy,radius,deadZone=.12){
  const distance=Math.hypot(dx,dy);

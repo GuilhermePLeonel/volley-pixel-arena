@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {courtAim,joystickVector,installTouchControls} from '../src/touch-controls.js';
+import {mobileAction,courtAim,joystickVector,installTouchControls} from '../src/touch-controls.js';
 import {Game} from '../src/game.js';
+import {BeachGame} from '../src/beach.js';
 
 test('mira móvel prende os dois eixos nas linhas da quadra',()=>{
  assert.deepEqual(courtAim({x:-18,z:12}),{x:-9,z:4.5});
@@ -82,4 +83,26 @@ test('movimento pelo analógico é 10% mais veloz no mesmo deslocamento e teclad
  }
  assert.equal(speed({keys:{d:true}}),5.2);
  assert.equal(speed({keys:{d:true,shift:true}}),5.2);
+});
+
+test('no celular, o botão preserva o saque e só libera o ataque no ar a partir do segundo toque',()=>{
+ for(const Match of [Game,BeachGame]){
+  const g=new Match({role:'Ponteiro',athlete:'leonel',quick:true,difficulty:'Normal'},()=>{});
+  g.awaitUserServe=true;
+  assert.equal(mobileAction(g),'SACAR');
+  g.awaitUserServe=false;
+  Object.assign(g.ball,{live:true,targetTeam:0});
+  Object.assign(g.rules,{side:1,touches:3});
+  assert.equal(mobileAction(g),'ROLAR');
+  g.controlled.y=1;
+  assert.equal(mobileAction(g),'PASSE');
+  Object.assign(g.rules,{side:0,touches:1});
+  assert.equal(mobileAction(g),'ATACAR');
+  g.rules.touches=2;
+  assert.equal(mobileAction(g),'ATACAR');
+  g.controlled.y=0;
+  assert.equal(mobileAction(g),'ROLAR');
+  assert.ok(g.diveForward(true));
+  assert.equal(g.controlled.dive.roll,true);
+ }
 });

@@ -51,7 +51,8 @@ async function loadAssets(tasks,report){
 }
 
 export class View{
- static async create(host,game,report){
+ async prepareMatch(game,report){
+  if(game.beach||this.stands){report(1,1);return}
   const art={};
   await loadAssets([
    async ()=>{art.fans=await loadSprite(crowdAtlas)},
@@ -60,12 +61,16 @@ export class View{
    async ()=>{art.coachCheer=await loadSprite(coachCelebration)},
    async ()=>{art.crest=await loadTexture(crestUrl)},
   ],report);
-  return new View(host,game.players,art);
+  this.fans=art.fans.image;
+  this.coachIdle=art.coachIdle;
+  this.xandao=art.xandao;
+  this.coachCheer=art.coachCheer;
+  this.stands=new Stands(this.indoor,art.crest);
+  this.coaches=[0,1].map(side=>this.makeCoach(side));
+  addRefereeStand(this.indoor,(...args)=>this.indoorBox(...args));
  }
 
- prepareMatch(_game,report){report(1,1)}
-
- constructor(host,players,{fans,coachIdle,xandao,coachCheer,crest}){
+ constructor(host,players){
   this.host=host;
   this.scene=new THREE.Scene();
   this.scene.background=new THREE.Color(0x101010);
@@ -74,8 +79,13 @@ export class View{
   this.camera.lookAt(0,0,0);
   this.cameraYaw=0;
   this.lastRender=performance.now();
-  this.renderer=new THREE.WebGLRenderer({antialias:true});
-  this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  const canvas=document.createElement('canvas');
+  const mobile=matchMedia('(pointer: coarse)').matches;
+  const context=canvas.getContext('webgl2',{antialias:!mobile,alpha:true})||
+   canvas.getContext('webgl2',{antialias:false,powerPreference:'low-power'});
+  if(!context)throw new Error('WebGL 2 indisponível');
+  this.renderer=new THREE.WebGLRenderer({canvas,context});
+  this.renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:1.5));
   this.renderer.shadowMap.enabled=true;
   this.renderer.shadowMap.type=THREE.BasicShadowMap;
   host.appendChild(this.renderer.domElement);
@@ -90,15 +100,9 @@ export class View{
   this.scene.add(this.indoor);
   this.buildCourt();
   this.tacticalOverlay=new TacticalOverlay(this.scene);
-  this.stands=new Stands(this.indoor,crest);
-  this.fans=fans.image;
+  this.coaches=[];
   this.uniforms=new Map();
   this.rivalCoachFrames=new Map();
-  this.coachIdle=coachIdle;
-  this.xandao=xandao;
-  this.coachCheer=coachCheer;
-  this.coaches=[0,1].map(side=>this.makeCoach(side));
-  addRefereeStand(this.indoor,(...args)=>this.indoorBox(...args));
   this.passRing=new THREE.Mesh(new THREE.RingGeometry(.68,.75,48),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
   this.passRing.rotation.x=-Math.PI/2;
   this.scene.add(this.passRing);
@@ -177,6 +181,7 @@ export class View{
  resetMatchArt(game){
   this.follow=null;this.cameraYaw=0;
   for(const coach of this.coaches)coach.reaction=0;
+  if(game.beach)return;
   for(const team of game.teams){
    if(!this.uniforms.has(team.id))this.uniforms.set(team.id,this.texture(crowdUniforms(this.fans,team,whiteFans)));
   }
@@ -299,15 +304,15 @@ export class View{
  }
  setVenue(id){
   if(this.venue===id)return;
+  if(id==='beach'&&!this.shore){
+   this.shore=beachArt();
+   this.scene.add(this.shore);
+  }
   this.venue=id;
   this.resize();
   const beach=id==='beach';
   this.indoor.visible=!beach;
   this.net.mesh.scale.z=beach?BEACH_WIDTH/9:1;
-  if(beach&&!this.shore){
-   this.shore=beachArt();
-   this.scene.add(this.shore);
-  }
   if(this.shore)this.shore.visible=beach;
   if(this.venueArt){
    this.scene.remove(this.venueArt);
