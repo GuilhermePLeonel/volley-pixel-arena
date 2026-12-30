@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Rules} from '../src/rules.js';
 import {launch,stepBall} from '../src/physics.js';
 import {Game} from '../src/game.js';
+import {readAttackAim} from '../src/ai.js';
 test('trajetória alcança o alvo sob gravidade',()=>{let b={x:0,y:2,z:0};launch(b,{x:5,y:.3,z:2},1);for(let i=0;i<1000;i++)stepBall(b,.001);assert.ok(Math.abs(b.x-5)<.01);assert.ok(Math.abs(b.y-.3)<.01);assert.ok(Math.abs(b.z-2)<.01)});
 test('toques consecutivos e quarto toque são infrações',()=>{let r=new Rules();assert.equal(r.contact(0,1),null);assert.equal(r.contact(0,1),'Dois toques consecutivos');assert.equal(r.contact(0,2),null);assert.equal(r.contact(0,3),null);assert.equal(r.contact(0,4),'Quatro toques');assert.equal(r.contact(1,7),null);assert.equal(r.touches,1)});
 test('rally point, rotação e diferença de dois no set rápido',()=>{let r=new Rules();r.point(1);assert.equal(r.rotation[1],1);r.points=[6,6];r.point(0);assert.equal(r.over,false);r.point(0);assert.equal(r.over,true);assert.equal(r.sets[0],1)});
@@ -152,4 +153,20 @@ test('6x6 desktop cancela as duas cargas no ponto e respeita o salto de fundo',(
  g.beginCharge('attack');
  g.point(1,'Teste');
  assert.deepEqual(g.charging,{jump:null,attack:null});
+});
+
+test('6x6 sorteia apenas uma vez por levantamento e acompanha a mira com um defensor',()=>{
+ const own=[1,4,7].map(x=>({x,y:0,z:0})),state={};
+ const game={controlled:{id:2},rules:{side:0,last:1,touches:2},flight:{},clock:0,
+  ball:{live:true,targetTeam:0},setTarget:{playerId:2},displayAim:()=>({x:6,z:1})};
+ const read=()=>readAttackAim(game,state,own,[own[0]],false,()=>.49);
+ assert.equal(read().player,own[2]);
+ game.clock=.2;
+ game.displayAim=()=>({x:3,z:1});
+ assert.equal(read().player,own[2]);
+ assert.equal(read().target.x,3);
+ game.flight={};
+ assert.equal(readAttackAim(game,state,own,[],false,()=>.5).player,null);
+ game.clock=1;
+ assert.equal(read().player,null);
 });

@@ -106,6 +106,30 @@ function avoidTeammates(player,target,own,urgent){
   z:clamp(target.z+dx/d*sideStep,-5.45,5.45)};
 }
 
+// One decision per incoming pass/set. Keep the same defender through feints.
+export function readAttackAim(game,state,own,blockers,waiting,random=Math.random){
+ const {flight,controlled:p,rules,ball}=game;
+ if(!p||!flight||game.beach||game.training||!ball.live||game.liberoOff)return null;
+ const read=state.aimRead;
+ if(waiting&&flight.playerId===p.id&&read&&read.next>=flight.started)return read;
+ if(ball.targetTeam!==0||rules.side!==0||rules.last===p.id||rules.touches<1)return null;
+ const assigned=game.setTarget?.playerId===p.id;
+ if(!assigned&&game.charging?.attack==null)return null;
+ if(read?.flight===flight&&(!read.player||game.clock<read.next))return read;
+ const aim=game.displayAim();
+ if(aim.x<=0)return null;
+ if(read?.flight!==flight){
+  const available=own.filter(q=>!blockers.includes(q)&&!q.recoil&&!q.hitHold&&!q.dive&&!q.inactive&&q.y===0);
+  if(!available.length)return null;
+  const closest=available.reduce((a,b)=>dist(a,aim)<=dist(b,aim)?a:b);
+  state.aimRead={flight,player:random()<.5?closest:null};
+ }
+ const result=state.aimRead;
+ result.target={x:clamp(aim.x,.5,8.85),z:clamp(aim.z,-4.35,4.35)};
+ result.next=game.clock+.15;
+ return result;
+}
+
 export function updateAI(game,dt){
  const {players,ball,rules}=game;
  const path=trajectory(ball,2.6,.045);
@@ -136,6 +160,7 @@ export function updateAI(game,dt){
   state.regions=plan.regions;
   state.blockers=plan.blockers.map(p=>p.id);
   state.settingGoal=plan.settingGoal;
+  const coverage=team===1?readAttackAim(game,state,own,plan.blockers,waiting):null;
   for(const p of own){
    if(p.hitHold||p.recoil){
     p.phase=plan.phase;
@@ -154,11 +179,14 @@ export function updateAI(game,dt){
    if(responsible&&touches===2&&!front&&p.y===0&&Math.abs(dest.x)<3.25&&target.y>2.35){
     dest={x:p.team?3.25:-3.25,z:dest.z};
    }
+   const tracking=coverage?.player===p&&!responsible&&!plan.blockers.includes(p)&&!p.y;
+   if(tracking)dest=coverage.target;
    p.officialZone=officialZone(p,rotation);
    p.frontRow=front;
    p.phase=plan.phase;
    p.responsibility=responsible?(touches===0?(plan.phase==='Recepção'?'Passador principal':'Defensor principal'):
     touches===1?(rules.last===own[0].id?'Levantador de apoio':'Segundo toque'):'Atacante acionado'):job?.responsibility??'Reorganizar';
+   if(tracking)p.responsibility='Cobrir a mira do atacante';
    p.contactPriority=responsible?4:job?.priority??0;
    p.tacticalTarget=job?.target??{x:p.x,z:p.z};
    p.moveTarget={x:dest.x,z:dest.z};
