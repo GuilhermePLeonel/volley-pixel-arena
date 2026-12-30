@@ -106,9 +106,30 @@ function sample(frames,time,out){
 
 const velocity=(a,b)=>a*b>0?2*a*b/(a+b):0;
 
+// Expand back faces in screen space so distant players keep a readable silhouette.
+const outline=new THREE.ShaderMaterial({
+ side:THREE.BackSide,
+ uniforms:{viewportSize:{value:new THREE.Vector2()}},
+ vertexShader:`
+  uniform vec2 viewportSize;
+  void main(){
+   vec4 pos=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   vec3 n=normalize(normalMatrix*normal);
+   vec2 direction=n.xy/max(length(n.xy),.001);
+   float width=clamp(viewportSize.y*.00145,1.05,1.75);
+   pos.xy+=direction*width*2.*pos.w/viewportSize;
+   gl_Position=pos;
+  }
+ `,
+ fragmentShader:'void main(){gl_FragColor=vec4(0.,0.,0.,1.);}',
+});
+outline.onBeforeRender=renderer=>renderer.getSize(outline.uniforms.viewportSize.value);
+
 function shape(parent,geometry,material,x,y,z){
  const mesh=new THREE.Mesh(geometry,material);
  mesh.scale.set(x,y,z);
+ mesh.outline=new THREE.Mesh(geometry,outline);
+ mesh.add(mesh.outline);
  parent.add(mesh);
  return mesh;
 }
@@ -163,7 +184,7 @@ export class PlayerModel {
   const face=faceFor(athleteId);
   this.head.material.map=face.texture;
   this.hair.visible=!!face.geometry;
-  if(face.geometry)this.hair.geometry=face.geometry;
+  if(face.geometry)this.hair.geometry=this.hair.outline.geometry=face.geometry;
   this.hair.material.color.set(face.hair);
  }
  update(p,{dt,time,flight,clock,warmup=false,frozenHit=false}){
